@@ -3,3 +3,8 @@
 !.env.example
 .DS_Store
 .vscode/*.log
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
