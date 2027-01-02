@@ -10,22 +10,47 @@ export async function renderInspection(container, user, mode) {
 }
 
 async function renderCustodianDefects(container) {
-  const res = await api('/api/inspection/results');
+  const res = await api('/api/inspection/results?scope=mine');
+  const audits = res.audits || [];
   const defects = res.defects || [];
 
   container.innerHTML = `
     <div class="page-header">
       <div>
         <h2>抽查缺失改善</h2>
-        <p>檢視本人保管設備的抽查缺失並填報改善情形</p>
+        <p>僅顯示本人保管設備的受抽查清單與缺失項目，並可填報改善情形</p>
       </div>
     </div>
+
+    <div class="table-panel glass-panel" style="margin-bottom:18px;">
+      <div class="panel-head"><h3>本人設備受抽查清單 (${audits.length})</h3></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>學年度</th><th>財產編號</th><th>設備名稱</th><th>通知日期</th><th>抽查日期</th><th>查核狀態</th><th>抽查結果</th></tr></thead>
+          <tbody>
+            ${audits.length === 0 ? '<tr><td colspan="7" class="empty-state">目前沒有待抽查或受抽查的本人設備</td></tr>' : audits.map(a => `
+              <tr>
+                <td>${esc(a.academic_year)}</td>
+                <td><code>${esc(a.property_id)}</code></td>
+                <td>${esc(a.equipment_name)}</td>
+                <td>${esc(a.notify_date || '尚未通知')}</td>
+                <td>${esc(a.audit_date || '待抽查')}</td>
+                <td>${statusPill(a.audit_status)}</td>
+                <td>${a.audit_result ? statusPill(a.audit_result) : '—'}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
     <div class="table-panel glass-panel">
+      <div class="panel-head"><h3>本人設備缺失項目 (${defects.length})</h3></div>
       <div class="table-wrap">
         <table>
           <thead><tr><th>財產編號</th><th>設備名稱</th><th>缺失類別</th><th>缺失說明</th><th>改善期限</th><th>狀態</th><th>複查意見</th><th>操作</th></tr></thead>
           <tbody>
-            ${defects.length === 0 ? '<tr><td colspan="8" class="empty-state">目前沒有缺失項目</td></tr>' : defects.map(d => `
+            ${defects.length === 0 ? '<tr><td colspan="8" class="empty-state">目前沒有需要改善的缺失項目</td></tr>' : defects.map(d => `
               <tr>
                 <td><code>${esc(d.property_id)}</code></td>
                 <td>${esc(d.equipment_name)}</td>

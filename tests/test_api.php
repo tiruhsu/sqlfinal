@@ -371,8 +371,15 @@ run_test('Inspection full flow via API on TEST equipment', function () use ($U1,
     assert_true(http_req('POST', "/api/inspection/defects/{$aid}/1/recheck", $U2, ['passed' => true, 'comment' => '合格'])['status'] === 200, 'recheck failed');
     assert_true(http_req('POST', "/api/inspection/audits/{$aid}/close", $U2)['status'] === 200, 'close audit failed');
 
-    $res = http_req('GET', '/api/inspection/results', $U1);
-    assert_true($res['status'] === 200 && is_array($res['json']['audits']) && is_array($res['json']['defects']), 'get results failed');
+    $res = http_req('GET', '/api/inspection/results?scope=mine', $U1);
+    assert_true($res['status'] === 200 && count($res['json']['audits']) >= 1 && count($res['json']['defects']) >= 1, 'U1 should see own inspection results');
+    // U2 (manager_lin, 雙重身分) 帶 scope=mine 時不可看到 U1 的 TEST-INSP-EQ
+    $resU2Mine = http_req('GET', '/api/inspection/results?scope=mine', $U2);
+    $u2Pids = array_column($resU2Mine['json']['audits'], 'property_id');
+    assert_true(!in_array('TEST-INSP-EQ', $u2Pids, true), 'U2 scope=mine must not see U1 equipment');
+    $resU2All = http_req('GET', '/api/inspection/results', $U2);
+    $u2AllPids = array_column($resU2All['json']['audits'], 'property_id');
+    assert_true(in_array('TEST-INSP-EQ', $u2AllPids, true), 'U2 manager overview should still see all');
 });
 
 run_test('Scrap full flow via API on TEST equipment (reject + approve/notify/complete)', function () use ($U1, $U3): void {

@@ -3,8 +3,8 @@ import { esc, statusPill, openModal, toast, showRecipientsModal } from '../ui.js
 
 export async function renderScrap(container, user, mode) {
   async function load() {
-    const rows = await api('/api/scrap');
     const isHandler = mode === 'handler';
+    const rows = await api(isHandler ? '/api/scrap' : '/api/scrap?scope=mine');
 
     container.innerHTML = `
       <div class="page-header">

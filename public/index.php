@@ -664,9 +664,15 @@ try {
 
     if ($method === 'GET' && $path === '/api/inspection/results') {
         $user = require_authenticated_user($pdo);
-        $sets = call_sp_all($pdo, 'CALL sp_get_audit_results(?)', [(int) $user['user_id']]);
+        $uid = (int) $user['user_id'];
+        $mineOnly = (($_GET['scope'] ?? '') === 'mine');
+        $sets = call_sp_all($pdo, 'CALL sp_get_audit_results(?)', [$uid]);
         $audits = isset($sets[0]) ? array_map('format_audit_row', $sets[0]) : [];
         $defects = isset($sets[1]) ? array_map('format_defect_row', $sets[1]) : [];
+        if ($mineOnly) {
+            $audits = array_values(array_filter($audits, static fn(array $r): bool => $r['custodian_id'] === $uid));
+            $defects = array_values(array_filter($defects, static fn(array $r): bool => $r['custodian_id'] === $uid));
+        }
         json_response(['audits' => $audits, 'defects' => $defects], 200);
     }
 
@@ -675,8 +681,14 @@ try {
     // =========================================================================
     if ($method === 'GET' && $path === '/api/scrap') {
         $user = require_authenticated_user($pdo);
-        $rows = call_sp($pdo, 'CALL sp_get_scrap_applications(?)', [(int) $user['user_id']]);
-        json_response(array_map('format_scrap_row', $rows), 200);
+        $uid = (int) $user['user_id'];
+        $mineOnly = (($_GET['scope'] ?? '') === 'mine');
+        $rows = call_sp($pdo, 'CALL sp_get_scrap_applications(?)', [$uid]);
+        $formatted = array_map('format_scrap_row', $rows);
+        if ($mineOnly) {
+            $formatted = array_values(array_filter($formatted, static fn(array $r): bool => $r['applicant_id'] === $uid));
+        }
+        json_response($formatted, 200);
     }
 
     if ($method === 'POST' && $path === '/api/scrap') {
