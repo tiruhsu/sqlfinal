@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>高雄大學設備管理系統</title>
+  <link rel="stylesheet" href="/assets/css/app.css" />
+</head>
+<body>
+  <!-- 登入畫面 -->
+  <div id="login-screen" class="login-screen hidden">
+    <div class="login-card glass-panel">
+      <div class="login-brand">
+        <div class="brand-dot"></div>
+        <div>
+          <h1>高雄大學設備管理系統</h1>
+          <p>請使用配發帳號與密碼登入</p>
+        </div>
+      </div>
+      <form id="login-form" class="form-stack">
+        <label class="field">
+          <span>登入帳號</span>
+          <input type="text" id="login-account" name="account" placeholder="例如 manager_lin" required autocomplete="username" />
+        </label>
+        <label class="field">
+          <span>密碼</span>
+          <input type="password" id="login-password" name="password" placeholder="請輸入密碼" required autocomplete="current-password" />
+        </label>
+        <div id="login-error" class="form-error hidden"></div>
+        <button type="submit" class="btn btn-primary btn-block" id="login-submit">登入系統</button>
+      </form>
+      <div class="login-hint">
+        <div class="hint-title">測試帳號（密碼皆為 <code>Passw0rd!</code>）</div>
+        <div class="hint-chips">
+          <button type="button" class="chip-btn" data-fill="manager_lin">manager_lin（管理員＋保管人）</button>
+          <button type="button" class="chip-btn" data-fill="custodian_wang">custodian_wang（保管人）</button>
+          <button type="button" class="chip-btn" data-fill="handler_chen">handler_chen（報廢人員）</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 主系統殼層 -->
+  <div id="app-shell" class="app-shell hidden">
+    <aside class="sidebar">
+      <div class="sidebar-top">
+        <div class="sidebar-brand">
+          <div class="brand-dot"></div>
+          <div>
+            <div class="brand-title">NUK 設備管理</div>
+            <div class="brand-sub" id="sidebar-user-name">—</div>
+          </div>
+        </div>
+        <div id="sidebar-role-badges" class="role-badges"></div>
+        <nav id="sidebar-nav" class="sidebar-nav"></nav>
+      </div>
+
+      <div class="sidebar-bottom">
+        <button type="button" class="nav-item" data-route="profile">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span>設定 / 個人資料</span>
+        </button>
+        <button type="button" class="nav-item" id="btn-logout">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          <span>登出</span>
+        </button>
+        <div class="help-card">
+          <div class="help-title">需要協助？</div>
+          <p>若權限不足或需新增帳號，請聯繫總務處保管組管理員。</p>
+          <a href="#announcements" class="help-btn">查看最新公告 &rsaquo;</a>
+        </div>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <div id="page-content" class="page-content"></div>
+    </main>
+  </div>
+
+  <!-- 共用彈窗與抽屜容器 -->
+  <div id="modal-root" class="modal-backdrop hidden"></div>
+  <div id="drawer-root" class="drawer-backdrop hidden"></div>
+  <div id="toast-root" class="toast-root"></div>
+
+  <script type="module" src="/assets/js/app.js"></script>
+</body>
+</html>

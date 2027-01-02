@@ -129,13 +129,13 @@ END//
 DROP PROCEDURE IF EXISTS `sp_authenticate_custodian`//
 CREATE PROCEDURE `sp_authenticate_custodian`(IN p_user_id INT)
 BEGIN
-    DECLARE v_exists INT DEFAULT 0;
+    DECLARE v_active TINYINT(1);
     DECLARE v_person_type VARCHAR(10);
 
-    SELECT COUNT(*) INTO v_exists FROM `USER_ACCOUNT` WHERE `user_id` = p_user_id;
-    IF v_exists = 0 THEN
+    SELECT `is_active` INTO v_active FROM `USER_ACCOUNT` WHERE `user_id` = p_user_id;
+    IF v_active IS NULL OR v_active <> 1 THEN
         SIGNAL SQLSTATE '45000'
-            SET MESSAGE_TEXT = '[401] 查無此使用者帳號，請確認登入狀態或 X-User-Id 是否正確';
+            SET MESSAGE_TEXT = '[401] 查無此使用者帳號或帳號已停用，請確認登入狀態或 X-User-Id 是否正確';
     END IF;
 
     SELECT `person_type` INTO v_person_type FROM `CUSTODIAN` WHERE `user_id` = p_user_id;
@@ -151,21 +151,27 @@ BEGIN
      WHERE u.`user_id` = p_user_id;
 END//
 
--- ---------- 取得單位下拉選單 ----------
+-- ---------- 取得單位下拉選單（保管人或設備管理人員可用） ----------
 DROP PROCEDURE IF EXISTS `sp_get_units`//
 CREATE PROCEDURE `sp_get_units`(IN p_actor_id INT)
 BEGIN
-    CALL `sp_require_role`(p_actor_id, '財產保管人');
+    IF NOT (EXISTS (SELECT 1 FROM `CUSTODIAN` WHERE `user_id` = p_actor_id)
+         OR EXISTS (SELECT 1 FROM `EQUIPMENT_MANAGER` WHERE `user_id` = p_actor_id)) THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = '[403] 權限不足：需要「財產保管人」或「設備管理人員」角色';
+    END IF;
     SELECT `unit_id`, `unit_name`, `unit_type`
       FROM `UNIT`
      ORDER BY `unit_id` ASC;
 END//
 
--- ---------- 取得保管人下拉選單 ----------
+-- ---------- 取得保管人下拉選單（保管人或設備管理人員可用） ----------
 DROP PROCEDURE IF EXISTS `sp_get_custodians`//
 CREATE PROCEDURE `sp_get_custodians`(IN p_actor_id INT)
 BEGIN
-    CALL `sp_require_role`(p_actor_id, '財產保管人');
+    IF NOT (EXISTS (SELECT 1 FROM `CUSTODIAN` WHERE `user_id` = p_actor_id)
+         OR EXISTS (SELECT 1 FROM `EQUIPMENT_MANAGER` WHERE `user_id` = p_actor_id)) THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = '[403] 權限不足：需要「財產保管人」或「設備管理人員」角色';
+    END IF;
     SELECT `user_id`, `name`, `person_type`, `unit_id`, `unit_name`
       FROM `v_custodian_list`
      ORDER BY `user_id` ASC;

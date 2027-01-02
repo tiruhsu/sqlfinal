@@ -38,10 +38,50 @@ function call_sp(PDO $pdo, string $sql, array $params = []): array
 {
     $stmt = $pdo->prepare($sql);
     $stmt->execute($params);
-    $rows = $stmt->fetchAll();
+    $rows = $stmt->columnCount() > 0 ? $stmt->fetchAll() : [];
     while ($stmt->nextRowset()) {
-        // 釋放後續空結果集
+        // 釋放後續結果集
     }
     $stmt->closeCursor();
     return $rows;
+}
+
+/**
+ * 執行 Stored Procedure 並取回所有結果集（例如 sp_get_audit_results 回傳 2 個結果集）。
+ *
+ * @param array<int, mixed> $params
+ * @return array<int, array<int, array<string, mixed>>>
+ */
+function call_sp_all(PDO $pdo, string $sql, array $params = []): array
+{
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute($params);
+    $sets = [];
+    do {
+        if ($stmt->columnCount() > 0) {
+            $sets[] = $stmt->fetchAll();
+        }
+    } while ($stmt->nextRowset());
+    $stmt->closeCursor();
+    return $sets;
+}
+
+/**
+ * 執行含 OUT 參數的 Stored Procedure（透過使用者變數 @out 取回輸出值）。
+ *
+ * @param array<int, mixed> $params
+ */
+function call_sp_out(PDO $pdo, string $callSqlWithUserVar, array $params, string $selectVar): mixed
+{
+    $stmt = $pdo->prepare($callSqlWithUserVar);
+    $stmt->execute($params);
+    while ($stmt->nextRowset()) {
+        // 釋放所有結果集
+    }
+    $stmt->closeCursor();
+
+    $outStmt = $pdo->query("SELECT {$selectVar}");
+    $val = $outStmt->fetchColumn();
+    $outStmt->closeCursor();
+    return $val;
 }

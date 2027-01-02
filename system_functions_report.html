@@ -434,8 +434,8 @@
     <section class="kpi-grid">
       <div class="kpi">
         <div class="label">已整合子系統 SQL</div>
-        <div class="value">3 份</div>
-        <div class="sub">equipment / inspection / scrap (+ init.sql)</div>
+        <div class="value">6 份</div>
+        <div class="sub">user / equipment / inspection / scrap / announcement / dashboard</div>
       </div>
       <div class="kpi">
         <div class="label">整理函數與檢視表總數</div>
@@ -444,7 +444,7 @@
       </div>
       <div class="kpi">
         <div class="label">PHP PDO API 自動化測試</div>
-        <div class="value ok">9 / 9</div>
+        <div class="value ok">18 / 18</div>
         <div class="sub">tests/test_api.php 全數通過</div>
       </div>
       <div class="kpi">
@@ -652,8 +652,8 @@
         functions: [
           {
             kind: "SP",
-            route: "預留掛載 /api/inspection/tasks",
-            pending: true,
+            route: "POST /api/inspection/tasks",
+            pending: false,
             name: "sp_create_inspection_task(p_actor_id, p_academic_year, p_description, p_start, p_end, OUT p_task_id)",
             summary: "【抽查前】建立一筆年度抽查作業",
             flow: ["sp_require_role('設備管理人員')", "INSERT INSPECTION_TASK", "OUT 回傳 p_task_id"],
@@ -664,8 +664,8 @@
           },
           {
             kind: "SP",
-            route: "預留掛載 /api/inspection/tasks/{id}/targets",
-            pending: true,
+            route: "POST /api/inspection/tasks/{id}/targets",
+            pending: false,
             name: "sp_add_audit_targets(p_actor_id, p_task_id, p_property_ids)",
             summary: "【抽查前】從 JSON 陣列批次加入受抽查設備",
             flow: ["sp_require_role('設備管理人員')", "JSON_TABLE 解析財產編號陣列", "批次 INSERT AUDIT_RECORD (已通知)"],
@@ -676,8 +676,8 @@
           },
           {
             kind: "SP",
-            route: "預留掛載 /api/inspection/tasks/{id}/notify",
-            pending: true,
+            route: "POST /api/inspection/tasks/{id}/notify",
+            pending: false,
             name: "sp_send_audit_notices(p_actor_id, p_task_id)",
             summary: "【抽查前】寫入通知日期並回傳寄件清單（實際寄信由後端執行）",
             flow: ["sp_require_role('設備管理人員')", "鎖定未通知紀錄並回傳 Email 清單", "UPDATE notify_date = CURDATE()"],
@@ -688,8 +688,8 @@
           },
           {
             kind: "SP",
-            route: "預留掛載 /api/inspection/audits/{id}/result",
-            pending: true,
+            route: "POST /api/inspection/audits/{id}/result",
+            pending: false,
             name: "sp_record_audit_result(p_actor_id, p_audit_id, p_audit_date, p_defects, p_remarks)",
             summary: "【抽查時】登錄抽查結果；無缺失直接結案，有缺失則批次寫入缺失項目",
             flow: ["驗證已通知狀態", "更新為已抽查", "無缺失 -> 直接已結案", "有缺失 -> 寫入 DEFECT_ITEM (trg_defect_ai 轉缺失改善中)"],
@@ -700,8 +700,8 @@
           },
           {
             kind: "SP",
-            route: "預留掛載 /api/inspection/audits/{id}/defects",
-            pending: true,
+            route: "POST /api/inspection/audits/{id}/defects",
+            pending: false,
             name: "sp_add_defect(p_actor_id, p_audit_id, p_type, p_description, p_deadline)",
             summary: "【抽查時】結案前補登缺失項目（defect_seq 自動遞增）",
             flow: ["sp_require_role('設備管理人員')", "trg_defect_bi 驗證狀態/期限並自動編號", "INSERT DEFECT_ITEM"],
@@ -712,8 +712,8 @@
           },
           {
             kind: "SP",
-            route: "預留掛載 /api/inspection/defects/report",
-            pending: true,
+            route: "POST /api/inspection/defects/{aid}/{seq}/report",
+            pending: false,
             name: "sp_report_improvement(p_actor_id, p_audit_id, p_defect_seq, p_description)",
             summary: "【抽查後】由設備保管人填報缺失改善情形",
             flow: ["驗證改善說明非空", "trg_defect_bu 驗證為該設備保管人", "狀態轉為「已回報待複查」"],
@@ -724,8 +724,8 @@
           },
           {
             kind: "SP",
-            route: "預留掛載 /api/inspection/defects/recheck",
-            pending: true,
+            route: "POST /api/inspection/defects/{aid}/{seq}/recheck",
+            pending: false,
             name: "sp_recheck_defect(p_actor_id, p_audit_id, p_defect_seq, p_passed, p_comment)",
             summary: "【抽查後】管理人員複查（通過或退回重改）",
             flow: ["sp_require_role('設備管理人員')", "退回時檢查複查意見必填", "更新為「改善完成」或「退回重改」"],
@@ -736,8 +736,8 @@
           },
           {
             kind: "SP",
-            route: "預留掛載 /api/inspection/audits/{id}/close",
-            pending: true,
+            route: "POST /api/inspection/audits/{id}/close",
+            pending: false,
             name: "sp_close_audit(p_actor_id, p_audit_id)",
             summary: "【抽查後】所有缺失改善完成後結案",
             flow: ["sp_require_role('設備管理人員')", "trg_audit_bu 檢查無未完成缺失", "更新狀態為「已結案」"],
@@ -748,8 +748,8 @@
           },
           {
             kind: "SP",
-            route: "預留掛載 /api/inspection/results",
-            pending: true,
+            route: "GET /api/inspection/results",
+            pending: false,
             name: "sp_get_audit_results(p_actor_id)",
             summary: "【查詢】回傳查核紀錄與缺失追蹤兩個結果集（管理員看全部、保管人看自己）",
             flow: ["檢查是否為 EQUIPMENT_MANAGER", "回傳 Set 1: v_audit_record_detail", "回傳 Set 2: v_defect_tracking"],
@@ -778,8 +778,8 @@
         functions: [
           {
             kind: "SP",
-            route: "預留掛載 POST /api/scrap",
-            pending: true,
+            route: "POST /api/scrap",
+            pending: false,
             name: "sp_apply_scrap(p_actor_id, p_property_id, p_reason, OUT p_application_id)",
             summary: "保管人提出報廢申請（保存設備快照並鎖定設備狀態為「報廢申請中」）",
             flow: ["sp_require_role('財產保管人')", "鎖定 EQUIPMENT 驗證本人保管", "寫入 SCRAP_APPLICATION 快照", "EQUIPMENT.status -> 報廢申請中"],
@@ -790,8 +790,8 @@
           },
           {
             kind: "SP",
-            route: "預留掛載 POST /api/scrap/{id}/review",
-            pending: true,
+            route: "POST /api/scrap/{id}/review",
+            pending: false,
             name: "sp_review_scrap(p_actor_id, p_application_id, p_approved, p_comment)",
             summary: "報廢處理人員審核（核可 / 不核可；不核可時恢復設備為「使用中」）",
             flow: ["sp_require_role('報廢處理人員')", "鎖定待審核申請", "更新 review_result 與意見", "若不核可 -> 恢復 EQUIPMENT 為使用中"],
@@ -802,8 +802,8 @@
           },
           {
             kind: "SP",
-            route: "預留掛載 POST /api/scrap/{id}/notify",
-            pending: true,
+            route: "POST /api/scrap/{id}/notify",
+            pending: false,
             name: "sp_send_scrap_notice(p_actor_id, p_application_id)",
             summary: "寫入核准通知日期並回傳寄件人資料（實際寄信交由應用程式）",
             flow: ["sp_require_role('報廢處理人員')", "更新 approval_notice_date = CURDATE()", "回傳申請人 Email 與設備快照"],
@@ -814,8 +814,8 @@
           },
           {
             kind: "SP",
-            route: "預留掛載 POST /api/scrap/{id}/complete",
-            pending: true,
+            route: "POST /api/scrap/{id}/complete",
+            pending: false,
             name: "sp_complete_scrap(p_actor_id, p_application_id)",
             summary: "完成報廢：登錄完成日期並刪除 EQUIPMENT 資料（申請紀錄與快照完整保留）",
             flow: ["sp_require_role('報廢處理人員')", "驗證已核可且已通知", "更新 scrap_completion_date", "DELETE EQUIPMENT (外鍵 SET NULL 留快照)"],
@@ -826,8 +826,8 @@
           },
           {
             kind: "SP",
-            route: "預留掛載 GET /api/scrap",
-            pending: true,
+            route: "GET /api/scrap",
+            pending: false,
             name: "sp_get_scrap_applications(p_actor_id)",
             summary: "查詢報廢申請進度（報廢處理人員看全部，其他人看自己的）",
             flow: ["檢查是否為 SCRAP_HANDLER", "查詢 v_scrap_application_detail", "依身分過濾回傳"],
@@ -846,6 +846,86 @@
             outputs: ["progress：待審核 / 不核可 / 已核可，待通知 / 已通知，待完成報廢 / 已完成報廢"],
             testCase: "Docker mysql-dev 實測：SELECT * FROM v_scrap_application_detail WHERE application_id IN (1, 2)",
             testOutput: "1 | T-SCRAP-01 | progress=已完成報廢\n2 | T-SCRAP-02 | progress=不核可"
+          }
+        ]
+      },
+      {
+        id: "users",
+        title: "使用者管理、Token 登入與單位管理",
+        layer: "public/index.php + src/auth.php → user_subsystem.sql",
+        functions: [
+          {
+            kind: "SP",
+            route: "POST /api/auth/login & logout & GET /api/auth/me",
+            name: "sp_get_login_user / sp_create_auth_token / sp_resolve_auth_token / sp_revoke_auth_token",
+            summary: "帳密登入（bcrypt + 隨機 Bearer Token 存 SHA-256，8 小時效期）與登出撤銷",
+            flow: ["sp_get_login_user 驗證帳號與啟用狀態", "PHP password_verify", "sp_create_auth_token 存雜湊", "Bearer 透過 sp_resolve_auth_token 還原角色"],
+            inputs: ["login: {account, password}", "受保護請求: Authorization: Bearer <token>"],
+            outputs: ["200 OK: {token, expires_at, user}", "錯誤密碼 401；停用帳號 403；登出後原 Token 401"],
+            testCase: "tests/test_api.php — Auth Login, Bearer /api/auth/me & Logout",
+            testOutput: "[PASS] Auth Login (200/401), Bearer /api/auth/me (200) & Logout revokes token (401)"
+          },
+          {
+            kind: "SP",
+            route: "GET/POST/PATCH /api/admin/users & reset-password",
+            name: "sp_admin_list_users / sp_admin_create_user / sp_admin_update_user / sp_admin_reset_password",
+            summary: "管理員（設備管理人員）管理人員、指派複選角色、停用帳號與重設密碼",
+            flow: ["sp_require_manager 驗權", "驗證至少一種角色與外鍵約束", "停用/重設密碼同步撤銷 AUTH_TOKEN", "回傳 v_user_roles"],
+            inputs: ["name, account, password(>=8), unit_id, roles(JSON), is_active"],
+            outputs: ["201/200 v_user_roles；停用自己 [422]；非管理員 [403]；移除尚有設備之保管人 [409]"],
+            testCase: "tests/test_api.php — Admin user CRUD, deactivate, reset password & self-deactivate 422",
+            testOutput: "[PASS] Admin user CRUD, deactivate, reset password & self-deactivate 422"
+          },
+          {
+            kind: "SP",
+            route: "PATCH /api/me & POST /api/me/password",
+            name: "sp_update_my_profile / sp_change_my_password",
+            summary: "使用者自行更新連絡電話、Email 與變更密碼",
+            flow: ["驗證登入身分", "改密碼先驗原密碼", "更新 bcrypt 並撤銷舊 Token"],
+            inputs: ["{phone, email} 或 {old_password, new_password(>=8)}"],
+            outputs: ["200 OK；原密碼錯誤 401"],
+            testCase: "tests/test_api.php — Profile PATCH /api/me & POST /api/me/password",
+            testOutput: "[PASS] Profile PATCH /api/me & POST /api/me/password"
+          },
+          {
+            kind: "SP",
+            route: "POST/PATCH /api/admin/units",
+            name: "sp_admin_create_unit / sp_admin_update_unit",
+            summary: "管理員新增與修改單位資料",
+            flow: ["sp_require_manager 驗權", "驗證單位名稱與 ENUM 類別", "寫入/更新 UNIT"],
+            inputs: ["unit_name, unit_type('行政單位'|'教學單位'|'研究單位')"],
+            outputs: ["201/200 unit_row"],
+            testCase: "tests/test_api.php — Admin Units POST & PATCH",
+            testOutput: "[PASS] Admin Units POST & PATCH"
+          }
+        ]
+      },
+      {
+        id: "announcement",
+        title: "公告與 Dashboard 子系統",
+        layer: "public/index.php → announcement_subsystem.sql & dashboard_subsystem.sql",
+        functions: [
+          {
+            kind: "SP",
+            route: "GET/POST/PATCH/DELETE /api/announcements",
+            name: "sp_list_announcements / sp_create_announcement / sp_update_announcement / sp_delete_announcement",
+            summary: "管理人員與報廢處理人員可發布並管理自己的公告；所有登入者可瀏覽生效中公告",
+            flow: ["依角色與 ?all=1 篩選 v_announcement_detail", "編輯/刪除驗證 publisher_id == 本人"],
+            inputs: ["announcement_type, title, content, effective_date, expiry_date"],
+            outputs: ["200/201 v_announcement_detail；非原發布人編輯 [403]"],
+            testCase: "tests/test_api.php — Announcements create, list effective, edit by user 3 -> 403",
+            testOutput: "[PASS] Announcements create (user 2), list effective (user 1), edit by user 3 -> 403"
+          },
+          {
+            kind: "SP",
+            route: "GET /api/dashboard",
+            name: "sp_get_dashboard / sp_get_dashboard_charts / sp_get_recent_activity",
+            summary: "依登入者角色彙整 KPI 統計、近 7 年購入柱狀圖、單位分布圓餅圖與最近異動動態",
+            flow: ["依角色計算對應欄位（無權限者為 NULL）", "彙整 bar/donut 圖表資料", "UNION 異動/維修/報廢近期動態"],
+            inputs: ["p_actor_id (由 Token 還原)"],
+            outputs: ["200 OK: {stats, charts:{bar, donut}, recent}"],
+            testCase: "tests/test_api.php — Dashboard role-scoped stats (user 3 handler only)",
+            testOutput: "[PASS] Dashboard role-scoped stats (user 3 handler only)"
           }
         ]
       }

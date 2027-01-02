@@ -24,6 +24,7 @@ services:
       DB_USER: app_user
       DB_PASSWORD: mysql
       CORS_ORIGINS: "*"
+      ALLOW_X_USER_ID: "1"
     volumes:
       - .:/var/www/html
     depends_on:

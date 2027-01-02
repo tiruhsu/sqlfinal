@@ -32,9 +32,6 @@ if ($method === 'OPTIONS') {
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
 $path = rtrim($path, '/') ?: '/';
 
-// -----------------------------------------------------------------------------
-// 工具函式：讀取 JSON Body 與驗證日期
-// -----------------------------------------------------------------------------
 /**
  * @return array<string, mixed>
  */
@@ -74,26 +71,228 @@ if ($method === 'GET' && $path === '/api/health') {
 }
 
 // -----------------------------------------------------------------------------
-// 2. 受保護 API 路由（透過 PDO CALL MySQL Stored Procedures）
+// 2. API 路由（透過 PDO CALL MySQL Stored Procedures）
 // -----------------------------------------------------------------------------
 try {
     $pdo = get_pdo();
 
-    // GET /api/units
+    // =========================================================================
+    // Auth（Token 登入 / 登出 / 取得本人身分）
+    // =========================================================================
+    if ($method === 'POST' && $path === '/api/auth/login') {
+        $body = read_json_object();
+        $account = isset($body['account']) && is_string($body['account']) ? trim($body['account']) : '';
+        $password = isset($body['password']) && is_string($body['password']) ? $body['password'] : '';
+        if ($account === '' || $password === '') {
+            json_error('請輸入帳號與密碼', 422);
+        }
+
+        $rows = call_sp($pdo, 'CALL sp_get_login_user(?)', [$account]);
+        if (empty($rows) || !password_verify($password, (string) $rows[0]['password_hash'])) {
+            json_error('帳號或密碼錯誤', 401);
+        }
+        if ((int) $rows[0]['is_active'] !== 1) {
+            json_error('帳號已停用', 403);
+        }
+
+        $userId = (int) $rows[0]['user_id'];
+        $token = bin2hex(random_bytes(32));
+        $tokenHash = hash('sha256', $token);
+        $expRows = call_sp($pdo, 'CALL sp_create_auth_token(?, ?, ?)', [$userId, $tokenHash, 8]);
+        $profileRows = call_sp($pdo, 'CALL sp_get_user_profile(?)', [$userId]);
+
+        json_response([
+            'token' => $token,
+            'expires_at' => (string) $expRows[0]['expires_at'],
+            'user' => format_user_row($profileRows[0]),
+        ], 200);
+    }
+
+    if ($method === 'POST' && $path === '/api/auth/logout') {
+        $token = get_bearer_token();
+        if ($token !== null) {
+            call_sp($pdo, 'CALL sp_revoke_auth_token(?)', [hash('sha256', $token)]);
+        }
+        json_response(['ok' => true], 200);
+    }
+
+    if ($method === 'GET' && $path === '/api/auth/me') {
+        $user = require_authenticated_user($pdo);
+        json_response($user, 200);
+    }
+
+    // =========================================================================
+    // Me（個人資料與修改密碼）
+    // =========================================================================
+    if ($method === 'PATCH' && $path === '/api/me') {
+        $user = require_authenticated_user($pdo);
+        $body = read_json_object();
+        $phone = array_key_exists('phone', $body) ? ($body['phone'] !== null ? (string) $body['phone'] : null) : $user['phone'];
+        $email = array_key_exists('email', $body) ? ($body['email'] !== null ? (string) $body['email'] : null) : $user['email'];
+        $rows = call_sp($pdo, 'CALL sp_update_my_profile(?, ?, ?)', [(int) $user['user_id'], $phone, $email]);
+        json_response(format_user_row($rows[0]), 200);
+    }
+
+    if ($method === 'POST' && $path === '/api/me/password') {
+        $user = require_authenticated_user($pdo);
+        $body = read_json_object();
+        $oldPwd = isset($body['old_password']) && is_string($body['old_password']) ? $body['old_password'] : '';
+        $newPwd = isset($body['new_password']) && is_string($body['new_password']) ? $body['new_password'] : '';
+        if (strlen($newPwd) < 8) {
+            json_error('新密碼長度至少須 8 個字元', 422);
+        }
+        $hashRows = call_sp($pdo, 'CALL sp_get_password_hash(?)', [(int) $user['user_id']]);
+        if (empty($hashRows) || !password_verify($oldPwd, (string) $hashRows[0]['password_hash'])) {
+            json_error('原密碼錯誤', 401);
+        }
+        $newHash = password_hash($newPwd, PASSWORD_BCRYPT);
+        call_sp($pdo, 'CALL sp_change_my_password(?, ?)', [(int) $user['user_id'], $newHash]);
+        json_response(['ok' => true], 200);
+    }
+
+    // =========================================================================
+    // Admin（設備管理人員：人員管理與單位管理）
+    // =========================================================================
+    if ($method === 'GET' && $path === '/api/admin/users') {
+        $user = require_authenticated_user($pdo);
+        require_role($user, 'manager');
+        $rows = call_sp($pdo, 'CALL sp_admin_list_users(?)', [(int) $user['user_id']]);
+        json_response(array_map('format_user_row', $rows), 200);
+    }
+
+    if ($method === 'POST' && $path === '/api/admin/users') {
+        $user = require_authenticated_user($pdo);
+        require_role($user, 'manager');
+        $body = read_json_object();
+
+        $password = isset($body['password']) && is_string($body['password']) ? $body['password'] : '';
+        if (strlen($password) < 8) {
+            json_error('密碼長度至少須 8 個字元', 422);
+        }
+        if (!isset($body['unit_id']) || !is_int($body['unit_id'])) {
+            json_error('unit_id 須為正整數', 422);
+        }
+        if (!isset($body['roles']) || !is_array($body['roles']) || array_is_list($body['roles'])) {
+            json_error('roles 須為 JSON 物件', 422);
+        }
+
+        $passwordHash = password_hash($password, PASSWORD_BCRYPT);
+        $rolesJson = json_encode($body['roles'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+        $rows = call_sp(
+            $pdo,
+            'CALL sp_admin_create_user(?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [
+                (int) $user['user_id'],
+                isset($body['name']) ? (string) $body['name'] : '',
+                array_key_exists('job_title', $body) && $body['job_title'] !== null ? (string) $body['job_title'] : null,
+                array_key_exists('phone', $body) && $body['phone'] !== null ? (string) $body['phone'] : null,
+                array_key_exists('email', $body) && $body['email'] !== null ? (string) $body['email'] : null,
+                isset($body['account']) ? (string) $body['account'] : '',
+                $passwordHash,
+                $body['unit_id'],
+                $rolesJson,
+            ]
+        );
+        json_response(format_user_row($rows[0]), 201);
+    }
+
+    if ($method === 'POST' && preg_match('#^/api/admin/users/(\d+)/reset-password$#', $path, $m)) {
+        $user = require_authenticated_user($pdo);
+        require_role($user, 'manager');
+        $targetId = (int) $m[1];
+        $body = read_json_object();
+        $newPwd = isset($body['new_password']) && is_string($body['new_password']) ? $body['new_password'] : '';
+        if (strlen($newPwd) < 8) {
+            json_error('新密碼長度至少須 8 個字元', 422);
+        }
+        $newHash = password_hash($newPwd, PASSWORD_BCRYPT);
+        call_sp($pdo, 'CALL sp_admin_reset_password(?, ?, ?)', [(int) $user['user_id'], $targetId, $newHash]);
+        json_response(['ok' => true], 200);
+    }
+
+    if ($method === 'PATCH' && preg_match('#^/api/admin/users/(\d+)$#', $path, $m)) {
+        $user = require_authenticated_user($pdo);
+        require_role($user, 'manager');
+        $targetId = (int) $m[1];
+        $body = read_json_object();
+        $patchJson = json_encode($body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $rows = call_sp($pdo, 'CALL sp_admin_update_user(?, ?, ?)', [(int) $user['user_id'], $targetId, $patchJson]);
+        json_response(format_user_row($rows[0]), 200);
+    }
+
+    if ($method === 'POST' && $path === '/api/admin/units') {
+        $user = require_authenticated_user($pdo);
+        require_role($user, 'manager');
+        $body = read_json_object();
+        $rows = call_sp($pdo, 'CALL sp_admin_create_unit(?, ?, ?)', [
+            (int) $user['user_id'],
+            isset($body['unit_name']) ? (string) $body['unit_name'] : '',
+            isset($body['unit_type']) ? (string) $body['unit_type'] : '',
+        ]);
+        json_response(format_unit_row($rows[0]), 201);
+    }
+
+    if ($method === 'PATCH' && preg_match('#^/api/admin/units/(\d+)$#', $path, $m)) {
+        $user = require_authenticated_user($pdo);
+        require_role($user, 'manager');
+        $unitId = (int) $m[1];
+        $body = read_json_object();
+        $rows = call_sp($pdo, 'CALL sp_admin_update_unit(?, ?, ?, ?)', [
+            (int) $user['user_id'],
+            $unitId,
+            isset($body['unit_name']) ? (string) $body['unit_name'] : '',
+            isset($body['unit_type']) ? (string) $body['unit_type'] : '',
+        ]);
+        json_response(format_unit_row($rows[0]), 200);
+    }
+
+    // =========================================================================
+    // Dashboard（角色統計 + 圖表 + 最近異動）
+    // =========================================================================
+    if ($method === 'GET' && $path === '/api/dashboard') {
+        $user = require_authenticated_user($pdo);
+        $uid = (int) $user['user_id'];
+        $statsRows = call_sp($pdo, 'CALL sp_get_dashboard(?)', [$uid]);
+        $chartRows = call_sp($pdo, 'CALL sp_get_dashboard_charts(?)', [$uid]);
+        $recentRows = call_sp($pdo, 'CALL sp_get_recent_activity(?, ?)', [$uid, 15]);
+
+        $bar = [];
+        $donut = [];
+        foreach ($chartRows as $r) {
+            $item = ['label' => (string) $r['label'], 'value' => (int) $r['value']];
+            if ($r['chart'] === 'bar') {
+                $bar[] = $item;
+            } elseif ($r['chart'] === 'donut') {
+                $donut[] = $item;
+            }
+        }
+
+        json_response([
+            'stats' => format_dashboard_stats($statsRows[0]),
+            'charts' => ['bar' => $bar, 'donut' => $donut],
+            'recent' => $recentRows,
+        ], 200);
+    }
+
+    // =========================================================================
+    // 參考清單（單位 / 保管人）
+    // =========================================================================
     if ($method === 'GET' && $path === '/api/units') {
-        $actor = require_authenticated_custodian($pdo);
+        $actor = require_authenticated_user($pdo);
         $rows = call_sp($pdo, 'CALL sp_get_units(?)', [(int) $actor['user_id']]);
         json_response(array_map('format_unit_row', $rows), 200);
     }
 
-    // GET /api/custodians
     if ($method === 'GET' && $path === '/api/custodians') {
-        $actor = require_authenticated_custodian($pdo);
+        $actor = require_authenticated_user($pdo);
         $rows = call_sp($pdo, 'CALL sp_get_custodians(?)', [(int) $actor['user_id']]);
         json_response(array_map('format_custodian_row', $rows), 200);
     }
 
-    // GET /api/equipment
+    // =========================================================================
+    // 設備管理與維修（既有路由）
+    // =========================================================================
     if ($method === 'GET' && $path === '/api/equipment') {
         $actor = require_authenticated_custodian($pdo);
 
@@ -136,7 +335,6 @@ try {
         json_response(array_map('format_equipment_row', $rows), 200);
     }
 
-    // POST /api/equipment
     if ($method === 'POST' && $path === '/api/equipment') {
         $actor = require_authenticated_custodian($pdo);
         $body = read_json_object();
@@ -184,7 +382,6 @@ try {
         json_response(format_equipment_row($rows[0]), 201);
     }
 
-    // GET /api/equipment/{property_id}/change-logs
     if ($method === 'GET' && preg_match('#^/api/equipment/([^/]+)/change-logs$#', $path, $m)) {
         $actor = require_authenticated_custodian($pdo);
         $propertyId = rawurldecode($m[1]);
@@ -192,7 +389,6 @@ try {
         json_response(array_map('format_changelog_row', $rows), 200);
     }
 
-    // GET /api/equipment/{property_id}/maintenance
     if ($method === 'GET' && preg_match('#^/api/equipment/([^/]+)/maintenance$#', $path, $m)) {
         $actor = require_authenticated_custodian($pdo);
         $propertyId = rawurldecode($m[1]);
@@ -200,7 +396,6 @@ try {
         json_response(array_map('format_maintenance_row', $rows), 200);
     }
 
-    // POST /api/equipment/{property_id}/maintenance
     if ($method === 'POST' && preg_match('#^/api/equipment/([^/]+)/maintenance$#', $path, $m)) {
         $actor = require_authenticated_custodian($pdo);
         $propertyId = rawurldecode($m[1]);
@@ -241,7 +436,6 @@ try {
         json_response(format_maintenance_row($rows[0]), 201);
     }
 
-    // PATCH /api/equipment/{property_id}/maintenance/{repair_id}
     if ($method === 'PATCH' && preg_match('#^/api/equipment/([^/]+)/maintenance/(\d+)$#', $path, $m)) {
         $actor = require_authenticated_custodian($pdo);
         $propertyId = rawurldecode($m[1]);
@@ -271,7 +465,6 @@ try {
         json_response(format_maintenance_row($rows[0]), 200);
     }
 
-    // GET /api/equipment/{property_id}
     if ($method === 'GET' && preg_match('#^/api/equipment/([^/]+)$#', $path, $m)) {
         $actor = require_authenticated_custodian($pdo);
         $propertyId = rawurldecode($m[1]);
@@ -279,7 +472,6 @@ try {
         json_response(format_equipment_row($rows[0]), 200);
     }
 
-    // PATCH /api/equipment/{property_id}
     if ($method === 'PATCH' && preg_match('#^/api/equipment/([^/]+)$#', $path, $m)) {
         $actor = require_authenticated_custodian($pdo);
         $propertyId = rawurldecode($m[1]);
@@ -312,13 +504,277 @@ try {
         json_response(format_equipment_row($rows[0]), 200);
     }
 
-    // -------------------------------------------------------------------------
-    // 預留其他子系統掛載點（直接透過 PDO CALL 呼叫既有 Stored Procedures）：
-    //   - /api/inspection/... -> CALL sp_create_inspection_task / sp_add_audit_targets / ...
-    //   - /api/scrap/...      -> CALL sp_apply_scrap / sp_review_scrap / ...
-    //   - /api/auth/...       -> 登入後寫入 $_SESSION['user_id']
-    //   - /api/announcements/ -> 公告子系統
-    // -------------------------------------------------------------------------
+    // =========================================================================
+    // Inspection（設備抽查子系統 -> inspection_subsystem.sql）
+    // =========================================================================
+    if ($method === 'GET' && $path === '/api/inspection/tasks') {
+        $user = require_authenticated_user($pdo);
+        require_role($user, 'manager');
+        $rows = call_sp($pdo, 'CALL sp_list_inspection_tasks(?)', [(int) $user['user_id']]);
+        json_response(array_map('format_task_progress_row', $rows), 200);
+    }
+
+    if ($method === 'POST' && $path === '/api/inspection/tasks') {
+        $user = require_authenticated_user($pdo);
+        require_role($user, 'manager');
+        $body = read_json_object();
+        $start = isset($body['start_date']) && is_string($body['start_date']) ? $body['start_date'] : null;
+        $end = isset($body['end_date']) && is_string($body['end_date']) ? $body['end_date'] : null;
+        if (!is_valid_date($start) || !is_valid_date($end)) {
+            json_error('start_date 與 end_date 須為合法 YYYY-MM-DD 日期', 422);
+        }
+        $taskId = call_sp_out(
+            $pdo,
+            'CALL sp_create_inspection_task(?, ?, ?, ?, ?, @out_task_id)',
+            [
+                (int) $user['user_id'],
+                isset($body['academic_year']) ? (string) $body['academic_year'] : '',
+                array_key_exists('description', $body) && $body['description'] !== null ? (string) $body['description'] : null,
+                $start,
+                $end,
+            ],
+            '@out_task_id'
+        );
+        json_response(['task_id' => (int) $taskId], 201);
+    }
+
+    if ($method === 'GET' && $path === '/api/inspection/equipment') {
+        $user = require_authenticated_user($pdo);
+        require_role($user, 'manager');
+        $rows = call_sp($pdo, 'CALL sp_list_equipment_for_inspection(?)', [(int) $user['user_id']]);
+        json_response(array_map('format_equipment_row', $rows), 200);
+    }
+
+    if ($method === 'POST' && preg_match('#^/api/inspection/tasks/(\d+)/targets$#', $path, $m)) {
+        $user = require_authenticated_user($pdo);
+        require_role($user, 'manager');
+        $taskId = (int) $m[1];
+        $body = read_json_object();
+        if (!isset($body['property_ids']) || !is_array($body['property_ids']) || empty($body['property_ids'])) {
+            json_error('property_ids 須為非空陣列', 422);
+        }
+        $idsJson = json_encode(array_values($body['property_ids']), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        call_sp($pdo, 'CALL sp_add_audit_targets(?, ?, ?)', [(int) $user['user_id'], $taskId, $idsJson]);
+        json_response(['ok' => true], 201);
+    }
+
+    if ($method === 'POST' && preg_match('#^/api/inspection/tasks/(\d+)/notify$#', $path, $m)) {
+        $user = require_authenticated_user($pdo);
+        require_role($user, 'manager');
+        $taskId = (int) $m[1];
+        $rows = call_sp($pdo, 'CALL sp_send_audit_notices(?, ?)', [(int) $user['user_id'], $taskId]);
+        json_response($rows, 200);
+    }
+
+    if ($method === 'GET' && preg_match('#^/api/inspection/tasks/(\d+)/audits$#', $path, $m)) {
+        $user = require_authenticated_user($pdo);
+        require_role($user, 'manager');
+        $taskId = (int) $m[1];
+        $rows = call_sp($pdo, 'CALL sp_list_task_audits(?, ?)', [(int) $user['user_id'], $taskId]);
+        json_response(array_map('format_audit_row', $rows), 200);
+    }
+
+    if ($method === 'POST' && preg_match('#^/api/inspection/audits/(\d+)/result$#', $path, $m)) {
+        $user = require_authenticated_user($pdo);
+        require_role($user, 'manager');
+        $auditId = (int) $m[1];
+        $body = read_json_object();
+        $auditDate = isset($body['audit_date']) && is_string($body['audit_date']) ? $body['audit_date'] : null;
+        if (!is_valid_date($auditDate)) {
+            json_error('audit_date 須為合法 YYYY-MM-DD 日期', 422);
+        }
+        $defectsJson = null;
+        if (array_key_exists('defects', $body) && $body['defects'] !== null) {
+            if (!is_array($body['defects'])) {
+                json_error('defects 須為陣列或 null', 422);
+            }
+            $defectsJson = json_encode($body['defects'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        }
+        $remarks = array_key_exists('remarks', $body) && $body['remarks'] !== null ? (string) $body['remarks'] : null;
+        call_sp($pdo, 'CALL sp_record_audit_result(?, ?, ?, ?, ?)', [
+            (int) $user['user_id'],
+            $auditId,
+            $auditDate,
+            $defectsJson,
+            $remarks,
+        ]);
+        json_response(['ok' => true], 200);
+    }
+
+    if ($method === 'POST' && preg_match('#^/api/inspection/audits/(\d+)/defects$#', $path, $m)) {
+        $user = require_authenticated_user($pdo);
+        require_role($user, 'manager');
+        $auditId = (int) $m[1];
+        $body = read_json_object();
+        $deadline = isset($body['deadline']) && is_string($body['deadline']) ? $body['deadline'] : null;
+        if (!is_valid_date($deadline)) {
+            json_error('deadline 須為合法 YYYY-MM-DD 日期', 422);
+        }
+        call_sp($pdo, 'CALL sp_add_defect(?, ?, ?, ?, ?)', [
+            (int) $user['user_id'],
+            $auditId,
+            isset($body['type']) ? (string) $body['type'] : '',
+            isset($body['description']) ? (string) $body['description'] : '',
+            $deadline,
+        ]);
+        json_response(['ok' => true], 201);
+    }
+
+    if ($method === 'POST' && preg_match('#^/api/inspection/audits/(\d+)/close$#', $path, $m)) {
+        $user = require_authenticated_user($pdo);
+        require_role($user, 'manager');
+        $auditId = (int) $m[1];
+        call_sp($pdo, 'CALL sp_close_audit(?, ?)', [(int) $user['user_id'], $auditId]);
+        json_response(['ok' => true], 200);
+    }
+
+    if ($method === 'POST' && preg_match('#^/api/inspection/defects/(\d+)/(\d+)/report$#', $path, $m)) {
+        $user = require_authenticated_custodian($pdo);
+        $auditId = (int) $m[1];
+        $seq = (int) $m[2];
+        $body = read_json_object();
+        call_sp($pdo, 'CALL sp_report_improvement(?, ?, ?, ?)', [
+            (int) $user['user_id'],
+            $auditId,
+            $seq,
+            isset($body['description']) ? (string) $body['description'] : '',
+        ]);
+        json_response(['ok' => true], 200);
+    }
+
+    if ($method === 'POST' && preg_match('#^/api/inspection/defects/(\d+)/(\d+)/recheck$#', $path, $m)) {
+        $user = require_authenticated_user($pdo);
+        require_role($user, 'manager');
+        $auditId = (int) $m[1];
+        $seq = (int) $m[2];
+        $body = read_json_object();
+        if (!array_key_exists('passed', $body) || !is_bool($body['passed'])) {
+            json_error('passed 須為布林值', 422);
+        }
+        $comment = array_key_exists('comment', $body) && $body['comment'] !== null ? (string) $body['comment'] : null;
+        call_sp($pdo, 'CALL sp_recheck_defect(?, ?, ?, ?, ?)', [
+            (int) $user['user_id'],
+            $auditId,
+            $seq,
+            $body['passed'] ? 1 : 0,
+            $comment,
+        ]);
+        json_response(['ok' => true], 200);
+    }
+
+    if ($method === 'GET' && $path === '/api/inspection/results') {
+        $user = require_authenticated_user($pdo);
+        $sets = call_sp_all($pdo, 'CALL sp_get_audit_results(?)', [(int) $user['user_id']]);
+        $audits = isset($sets[0]) ? array_map('format_audit_row', $sets[0]) : [];
+        $defects = isset($sets[1]) ? array_map('format_defect_row', $sets[1]) : [];
+        json_response(['audits' => $audits, 'defects' => $defects], 200);
+    }
+
+    // =========================================================================
+    // Scrap（設備報廢子系統 -> scrap_subsystem.sql.sql）
+    // =========================================================================
+    if ($method === 'GET' && $path === '/api/scrap') {
+        $user = require_authenticated_user($pdo);
+        $rows = call_sp($pdo, 'CALL sp_get_scrap_applications(?)', [(int) $user['user_id']]);
+        json_response(array_map('format_scrap_row', $rows), 200);
+    }
+
+    if ($method === 'POST' && $path === '/api/scrap') {
+        $user = require_authenticated_custodian($pdo);
+        $body = read_json_object();
+        $appId = call_sp_out(
+            $pdo,
+            'CALL sp_apply_scrap(?, ?, ?, @out_app_id)',
+            [
+                (int) $user['user_id'],
+                isset($body['property_id']) ? (string) $body['property_id'] : '',
+                isset($body['reason']) ? (string) $body['reason'] : '',
+            ],
+            '@out_app_id'
+        );
+        json_response(['application_id' => (int) $appId], 201);
+    }
+
+    if ($method === 'POST' && preg_match('#^/api/scrap/(\d+)/review$#', $path, $m)) {
+        $user = require_authenticated_user($pdo);
+        require_role($user, 'handler');
+        $appId = (int) $m[1];
+        $body = read_json_object();
+        if (!array_key_exists('approved', $body) || !is_bool($body['approved'])) {
+            json_error('approved 須為布林值', 422);
+        }
+        call_sp($pdo, 'CALL sp_review_scrap(?, ?, ?, ?)', [
+            (int) $user['user_id'],
+            $appId,
+            $body['approved'] ? 1 : 0,
+            isset($body['comment']) ? (string) $body['comment'] : '',
+        ]);
+        json_response(['ok' => true], 200);
+    }
+
+    if ($method === 'POST' && preg_match('#^/api/scrap/(\d+)/notify$#', $path, $m)) {
+        $user = require_authenticated_user($pdo);
+        require_role($user, 'handler');
+        $appId = (int) $m[1];
+        $rows = call_sp($pdo, 'CALL sp_send_scrap_notice(?, ?)', [(int) $user['user_id'], $appId]);
+        json_response($rows[0] ?? [], 200);
+    }
+
+    if ($method === 'POST' && preg_match('#^/api/scrap/(\d+)/complete$#', $path, $m)) {
+        $user = require_authenticated_user($pdo);
+        require_role($user, 'handler');
+        $appId = (int) $m[1];
+        call_sp($pdo, 'CALL sp_complete_scrap(?, ?)', [(int) $user['user_id'], $appId]);
+        json_response(['ok' => true], 200);
+    }
+
+    // =========================================================================
+    // Announcements（公告子系統 -> announcement_subsystem.sql）
+    // =========================================================================
+    if ($method === 'GET' && $path === '/api/announcements') {
+        $user = require_authenticated_user($pdo);
+        $includeAll = (isset($_GET['all']) && ($_GET['all'] === '1' || strtolower((string) $_GET['all']) === 'true')) ? 1 : 0;
+        $rows = call_sp($pdo, 'CALL sp_list_announcements(?, ?)', [(int) $user['user_id'], $includeAll]);
+        json_response(array_map('format_announcement_row', $rows), 200);
+    }
+
+    if ($method === 'POST' && $path === '/api/announcements') {
+        $user = require_authenticated_user($pdo);
+        require_role($user, 'manager', 'handler');
+        $body = read_json_object();
+        $eff = isset($body['effective_date']) && is_string($body['effective_date']) ? $body['effective_date'] : null;
+        $exp = isset($body['expiry_date']) && is_string($body['expiry_date']) ? $body['expiry_date'] : null;
+        if (!is_valid_date($eff) || !is_valid_date($exp)) {
+            json_error('effective_date 與 expiry_date 須為合法 YYYY-MM-DD 日期', 422);
+        }
+        $rows = call_sp($pdo, 'CALL sp_create_announcement(?, ?, ?, ?, ?, ?)', [
+            (int) $user['user_id'],
+            isset($body['announcement_type']) ? (string) $body['announcement_type'] : '',
+            isset($body['title']) ? (string) $body['title'] : '',
+            isset($body['content']) ? (string) $body['content'] : '',
+            $eff,
+            $exp,
+        ]);
+        json_response(format_announcement_row($rows[0]), 201);
+    }
+
+    if ($method === 'PATCH' && preg_match('#^/api/announcements/(\d+)$#', $path, $m)) {
+        $user = require_authenticated_user($pdo);
+        require_role($user, 'manager', 'handler');
+        $id = (int) $m[1];
+        $body = read_json_object();
+        $patchJson = json_encode($body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $rows = call_sp($pdo, 'CALL sp_update_announcement(?, ?, ?)', [(int) $user['user_id'], $id, $patchJson]);
+        json_response(format_announcement_row($rows[0]), 200);
+    }
+
+    if ($method === 'DELETE' && preg_match('#^/api/announcements/(\d+)$#', $path, $m)) {
+        $user = require_authenticated_user($pdo);
+        require_role($user, 'manager', 'handler');
+        $id = (int) $m[1];
+        call_sp($pdo, 'CALL sp_delete_announcement(?, ?)', [(int) $user['user_id'], $id]);
+        json_response(['ok' => true], 200);
+    }
 
     json_error('查無此 API 端點', 404);
 } catch (PDOException $e) {

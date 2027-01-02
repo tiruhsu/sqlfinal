@@ -7,6 +7,8 @@ USE `app_db`;
 START TRANSACTION;
 
 -- 1. 清除既有開發測試資料（依外鍵相依性反向刪除）
+DELETE FROM `AUTH_TOKEN` WHERE `user_id` IN (1, 2, 3);
+
 DELETE FROM `EQUIPMENT_MAINTENANCE`
 WHERE `property_id` IN ('NUK-112-0001', 'NUK-108-0002', 'NUK-107-0003', 'NUK-113-0004', 'NUK-109-0005')
    OR `repair_id` IN (1, 2, 3, 4);
@@ -30,12 +32,12 @@ ON DUPLICATE KEY UPDATE
     `unit_name` = new.`unit_name`,
     `unit_type` = new.`unit_type`;
 
--- 3. 使用者帳號（2 位保管人 + 1 位非保管人用於驗證 403）
-INSERT INTO `USER_ACCOUNT` (`user_id`, `job_title`, `name`, `phone`, `email`, `account`, `password_hash`, `unit_id`)
+-- 3. 使用者帳號（預設密碼皆為 Passw0rd!）
+INSERT INTO `USER_ACCOUNT` (`user_id`, `job_title`, `name`, `phone`, `email`, `account`, `password_hash`, `unit_id`, `is_active`)
 VALUES
-    (1, '教授', '王大明', '07-5919001', 'wang@nuk.edu.tw', 'custodian_wang', 'dev_placeholder_hash_1', 1),
-    (2, '組員', '林小美', '07-5919002', 'lin@nuk.edu.tw', 'manager_lin', 'dev_placeholder_hash_2', 2),
-    (3, '專員', '陳管理', '07-5919003', 'chen@nuk.edu.tw', 'handler_chen', 'dev_placeholder_hash_3', 2) AS new
+    (1, '教授', '王大明', '07-5919001', 'wang@nuk.edu.tw', 'custodian_wang', '$2y$10$vZnTQNHNHflILkDcrkl6KOtmjcnmQWYwmfis20YGsebHUin9BR1F6', 1, 1),
+    (2, '組員', '林小美', '07-5919002', 'lin@nuk.edu.tw', 'manager_lin', '$2y$10$vZnTQNHNHflILkDcrkl6KOtmjcnmQWYwmfis20YGsebHUin9BR1F6', 2, 1),
+    (3, '專員', '陳管理', '07-5919003', 'chen@nuk.edu.tw', 'handler_chen', '$2y$10$vZnTQNHNHflILkDcrkl6KOtmjcnmQWYwmfis20YGsebHUin9BR1F6', 2, 1) AS new
 ON DUPLICATE KEY UPDATE
     `job_title` = new.`job_title`,
     `name` = new.`name`,
@@ -43,7 +45,8 @@ ON DUPLICATE KEY UPDATE
     `email` = new.`email`,
     `account` = new.`account`,
     `password_hash` = new.`password_hash`,
-    `unit_id` = new.`unit_id`;
+    `unit_id` = new.`unit_id`,
+    `is_active` = new.`is_active`;
 
 -- 4. 財產保管人（王大明為教師保管人；林小美為職員保管人且兼任設備管理人員）
 INSERT INTO `CUSTODIAN` (`user_id`, `person_type`)
