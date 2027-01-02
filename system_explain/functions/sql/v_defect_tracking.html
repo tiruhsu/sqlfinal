@@ -23,7 +23,26 @@
 
         <div class="section">
             <h2>執行流程</h2>
-            <div class="flow-strip"><div class="flow-step">JOIN DEFECT_ITEM / AUDIT_RECORD / EQUIPMENT / USER_ACCOUNT</div><div class="flow-step">判斷待改善或退回重改且超過期限</div><div class="flow-step">計算 DATEDIFF 逾期天數</div></div>
+            <div class="flow-strip"><div class="flow-step">JOIN DEFECT_ITEM / AUDIT_RECORD / EQUIPMENT / USER_ACCOUNT
+<div style="overflow-x:auto;margin:12px 0;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px;">
+<svg viewBox="0 0 780 290" width="780" height="290" xmlns="http://www.w3.org/2000/svg" style="max-width:100%;height:auto;display:block;margin:0 auto;font-family:'Segoe UI','Noto Sans TC','Microsoft JhengHei',sans-serif;">
+  <defs>
+    <marker id="arr-v_defect_tracking" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/></marker>
+    <marker id="arr-err-v_defect_tracking" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626"/></marker>
+  </defs>
+  <rect x="95" y="26" width="270" height="48" rx="24" fill="#eff6ff" stroke="#1d4ed8" stroke-width="2"/>
+  <text x="230" y="46" text-anchor="middle" font-size="13" font-weight="700" fill="#1e3a8a">SELECT FROM v_defect_tracking</text>
+  <text x="230" y="63" text-anchor="middle" font-size="10.5" fill="#475569">應用程式或 SP 查詢</text>
+  <line x1="230" y1="74" x2="230" y2="108" stroke="#475569" stroke-width="1.8" marker-end="url(#arr-v_defect_tracking)"/>
+  <rect x="85" y="110" width="290" height="48" rx="8" fill="#ffffff" stroke="#0284c7" stroke-width="1.8"/>
+  <text x="230" y="130" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0f172a">關聯資料表 JOIN</text>
+  <text x="230" y="147" text-anchor="middle" font-size="10.5" fill="#475569">DEFECT_ITEM, AUDIT_RECORD, EQUIPMEN…</text>
+  <line x1="230" y1="158" x2="230" y2="192" stroke="#475569" stroke-width="1.8" marker-end="url(#arr-v_defect_tracking)"/>
+  <rect x="95" y="194" width="270" height="48" rx="24" fill="#ecfdf5" stroke="#059669" stroke-width="2"/>
+  <text x="230" y="214" text-anchor="middle" font-size="13" font-weight="700" fill="#065f46">回傳檢視表結果集</text>
+  <text x="230" y="231" text-anchor="middle" font-size="10.5" fill="#047857">唯讀查詢（無副作用）</text>
+</svg>
+</div></div><div class="flow-step">判斷待改善或退回重改且超過期限</div><div class="flow-step">計算 DATEDIFF 逾期天數</div></div>
         </div>
 
         <div class="section">
@@ -33,15 +52,67 @@
 
         <div class="section">
             <h2>輸入參數 / 觸發條件</h2>
-            <p>檢視表（View）無參數，直接以 <code>SELECT * FROM `v_defect_tracking`</code> 查詢。</p>
+            <table class="table">
+<thead><tr><th>參數名稱</th><th>方向／來源</th><th>型別</th><th>必填與驗證規則</th><th>完整中文說明</th><th>範例值</th></tr></thead>
+<tbody>
+<tr><td><code>（檢視表查詢）</code></td><td>SQL 查詢來源</td><td><code>VIEW</code></td><td>無參數；可於外部查詢加上 <code>WHERE</code>／<code>ORDER BY</code></td><td>檢視表不接收參數，直接以 <code>SELECT * FROM `v_defect_tracking`</code> 讀取即時計算結果。</td><td><code>SELECT * FROM `v_defect_tracking` WHERE `audit_id` = 1</code></td></tr>
+</tbody>
+</table>
         </div>
 
         <div class="section">
             <h2>輸出與副作用</h2>
-            <table class="table">
-        <thead><tr><th>物件類型</th><th>輸出與資料庫副作用</th></tr></thead>
-        <tbody><tr><td>View</td><td>回傳所有缺失項目的追蹤清單與即時 overdue_days。</td></tr></tbody>
-    </table>
+            <h3>(a) 回傳欄位與輸出結構</h3>
+<table class="table">
+<thead><tr><th>欄位／參數名稱</th><th>型別／形式</th><th>說明</th></tr></thead>
+<tbody>
+<tr><td><code>audit_id</code></td><td>查詢欄位</td><td>由檢視表 <code>v_defect_tracking</code> 即時關聯或計算回傳之欄位。</td></tr>
+<tr><td><code>defect_seq</code></td><td>查詢欄位</td><td>由檢視表 <code>v_defect_tracking</code> 即時關聯或計算回傳之欄位。</td></tr>
+<tr><td><code>task_id</code></td><td>查詢欄位</td><td>由檢視表 <code>v_defect_tracking</code> 即時關聯或計算回傳之欄位。</td></tr>
+<tr><td><code>property_id</code></td><td>查詢欄位</td><td>由檢視表 <code>v_defect_tracking</code> 即時關聯或計算回傳之欄位。</td></tr>
+<tr><td><code>equipment_name</code></td><td>查詢欄位</td><td>由檢視表 <code>v_defect_tracking</code> 即時關聯或計算回傳之欄位。</td></tr>
+<tr><td><code>custodian_id</code></td><td>查詢欄位</td><td>由檢視表 <code>v_defect_tracking</code> 即時關聯或計算回傳之欄位。</td></tr>
+<tr><td><code>custodian_name</code></td><td>查詢欄位</td><td>由檢視表 <code>v_defect_tracking</code> 即時關聯或計算回傳之欄位。</td></tr>
+<tr><td><code>defect_type</code></td><td>查詢欄位</td><td>由檢視表 <code>v_defect_tracking</code> 即時關聯或計算回傳之欄位。</td></tr>
+<tr><td><code>defect_description</code></td><td>查詢欄位</td><td>由檢視表 <code>v_defect_tracking</code> 即時關聯或計算回傳之欄位。</td></tr>
+<tr><td><code>improvement_deadline</code></td><td>查詢欄位</td><td>由檢視表 <code>v_defect_tracking</code> 即時關聯或計算回傳之欄位。</td></tr>
+<tr><td><code>improvement_status</code></td><td>查詢欄位</td><td>由檢視表 <code>v_defect_tracking</code> 即時關聯或計算回傳之欄位。</td></tr>
+<tr><td><code>improvement_description</code></td><td>查詢欄位</td><td>由檢視表 <code>v_defect_tracking</code> 即時關聯或計算回傳之欄位。</td></tr>
+<tr><td><code>improvement_date</code></td><td>查詢欄位</td><td>由檢視表 <code>v_defect_tracking</code> 即時關聯或計算回傳之欄位。</td></tr>
+<tr><td><code>recheck_date</code></td><td>查詢欄位</td><td>由檢視表 <code>v_defect_tracking</code> 即時關聯或計算回傳之欄位。</td></tr>
+<tr><td><code>recheck_comment</code></td><td>查詢欄位</td><td>由檢視表 <code>v_defect_tracking</code> 即時關聯或計算回傳之欄位。</td></tr>
+<tr><td><code>overdue_days</code></td><td>查詢欄位</td><td>由檢視表 <code>v_defect_tracking</code> 即時關聯或計算回傳之欄位。</td></tr>
+</tbody>
+</table>
+<h3>(b) 具體回傳／查詢結果範例</h3>
+<pre class="code">{
+  &quot;audit_id&quot;: 1,
+  &quot;defect_seq&quot;: &quot;範例_defect_seq&quot;,
+  &quot;task_id&quot;: 1,
+  &quot;property_id&quot;: 1,
+  &quot;equipment_name&quot;: &quot;範例_equipment_name&quot;,
+  &quot;custodian_id&quot;: 1,
+  &quot;custodian_name&quot;: &quot;範例_custodian_name&quot;,
+  &quot;defect_type&quot;: &quot;範例_defect_type&quot;,
+  &quot;defect_description&quot;: &quot;範例_defect_description&quot;,
+  &quot;improvement_deadline&quot;: &quot;範例_improvement_deadline&quot;,
+  &quot;improvement_status&quot;: &quot;範例_improvement_status&quot;,
+  &quot;improvement_description&quot;: &quot;範例_improvement_description&quot;,
+  &quot;improvement_date&quot;: &quot;範例_improvement_date&quot;,
+  &quot;recheck_date&quot;: &quot;範例_recheck_date&quot;,
+  &quot;recheck_comment&quot;: &quot;範例_recheck_comment&quot;,
+  &quot;overdue_days&quot;: 1
+}</pre>
+<h3>(c) 資料庫資料表讀寫與副作用</h3>
+<table class="table">
+<thead><tr><th>資料表／檢視表</th><th>操作類型</th><th>說明</th></tr></thead>
+<tbody>
+<tr><td><code>DEFECT_ITEM</code></td><td>SELECT（讀取）</td><td>缺失項目弱個體（序號、缺失說明、期限、改善與複查狀態）</td></tr>
+<tr><td><code>AUDIT_RECORD</code></td><td>SELECT（讀取）</td><td>設備查核紀錄（狀態機、通知日、抽查日、抽查人）</td></tr>
+<tr><td><code>EQUIPMENT</code></td><td>SELECT（讀取）</td><td>設備主檔（財產編號、名稱、狀態、保管人、購置日期、單位）</td></tr>
+<tr><td><code>USER_ACCOUNT</code></td><td>SELECT（讀取）</td><td>使用者帳號主檔（姓名、電子郵件、帳號狀態）</td></tr>
+</tbody>
+</table>
         </div>
 
         <div class="section">

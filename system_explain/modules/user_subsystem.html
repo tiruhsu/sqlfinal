@@ -22,6 +22,131 @@
     <section class="section">
       <h2>模組運作流程</h2>
       <div class="flow-strip"><div class="flow-step">登入驗證與 SHA-256 Token 簽發</div><div class="flow-step">Token 解析與角色檢視表查詢</div><div class="flow-step">管理員人員／角色 JSON 交易更新</div><div class="flow-step">單位管理與密碼變更強制登出</div></div>
+
+      <h3>帳號與 Auth Token 狀態機（State Machine）</h3>
+      <div style="overflow-x:auto;padding:12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;margin:12px 0;">
+        <svg viewBox="0 0 920 330" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;display:block;min-width:680px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans TC',sans-serif;">
+          <defs>
+            <marker id="u-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M0,1 L10,5 L0,9 z" fill="#475569"/>
+            </marker>
+            <marker id="u-arr-err" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M0,1 L10,5 L0,9 z" fill="#dc2626"/>
+            </marker>
+            <marker id="u-arr-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M0,1 L10,5 L0,9 z" fill="#059669"/>
+            </marker>
+          </defs>
+          <!-- Account State Machine -->
+          <rect x="16" y="14" width="888" height="128" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+          <text x="32" y="38" font-size="13" font-weight="700" fill="#0f172a">1. 帳號啟用狀態機（USER_ACCOUNT.is_active）</text>
+
+          <circle cx="80" cy="88" r="10" fill="#0f172a"/>
+          <path d="M90,88 L156,88" stroke="#475569" stroke-width="1.8" marker-end="url(#u-arr)"/>
+          <text x="123" y="78" text-anchor="middle" font-size="10.5" fill="#475569">建立帳號</text>
+
+          <rect x="160" y="60" width="200" height="56" rx="28" fill="#ecfdf5" stroke="#059669" stroke-width="2"/>
+          <text x="260" y="84" text-anchor="middle" font-size="13.5" font-weight="700" fill="#065f46">啟用（is_active = 1）</text>
+          <text x="260" y="103" text-anchor="middle" font-size="10.5" fill="#047857">可登入與呼叫所有授權 API</text>
+
+          <rect x="570" y="60" width="220" height="56" rx="28" fill="#fef2f2" stroke="#dc2626" stroke-width="2"/>
+          <text x="680" y="84" text-anchor="middle" font-size="13.5" font-weight="700" fill="#991b1b">停用（is_active = 0）</text>
+          <text x="680" y="103" text-anchor="middle" font-size="10.5" fill="#b91c1c">禁止登入、清除所有 AUTH_TOKEN</text>
+
+          <path d="M360,76 C430,52 500,52 566,76" stroke="#dc2626" stroke-width="1.8" fill="none" marker-end="url(#u-arr-err)"/>
+          <text x="465" y="54" text-anchor="middle" font-size="11" fill="#dc2626" font-weight="600">sp_admin_update_user (停用，禁止停用自己)</text>
+
+          <path d="M570,100 C500,124 430,124 364,100" stroke="#059669" stroke-width="1.8" fill="none" marker-end="url(#u-arr-ok)"/>
+          <text x="465" y="128" text-anchor="middle" font-size="11" fill="#059669" font-weight="600">sp_admin_update_user (重新啟用)</text>
+
+          <!-- Auth Token State Machine -->
+          <rect x="16" y="158" width="888" height="158" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+          <text x="32" y="182" font-size="13" font-weight="700" fill="#0f172a">2. 認證憑證狀態機（AUTH_TOKEN，SHA-256 雜湊儲存）</text>
+
+          <rect x="40" y="218" width="150" height="54" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.8"/>
+          <text x="115" y="241" text-anchor="middle" font-size="13" font-weight="700" fill="#1e3a8a">發行 Token</text>
+          <text x="115" y="259" text-anchor="middle" font-size="10.5" fill="#475569">sp_create_auth_token</text>
+
+          <path d="M190,245 L266,245" stroke="#1d4ed8" stroke-width="1.8" marker-end="url(#u-arr)"/>
+          <text x="228" y="236" text-anchor="middle" font-size="10.5" fill="#1d4ed8">寫入 DB</text>
+
+          <rect x="270" y="214" width="220" height="62" rx="31" fill="#ecfdf5" stroke="#059669" stroke-width="2"/>
+          <text x="380" y="240" text-anchor="middle" font-size="13" font-weight="700" fill="#065f46">有效（TTL 預設 8 小時）</text>
+          <text x="380" y="259" text-anchor="middle" font-size="10.5" fill="#047857">sp_resolve_auth_token 驗證通過</text>
+
+          <!-- 3 terminal states -->
+          <rect x="640" y="188" width="240" height="34" rx="6" fill="#fffbeb" stroke="#d97706" stroke-width="1.6"/>
+          <text x="760" y="209" text-anchor="middle" font-size="11.5" font-weight="600" fill="#92400e">自然過期（expires_at &lt;= NOW()）</text>
+
+          <rect x="640" y="230" width="240" height="34" rx="6" fill="#f1f5f9" stroke="#64748b" stroke-width="1.6"/>
+          <text x="760" y="251" text-anchor="middle" font-size="11.5" font-weight="600" fill="#334155">主動登出（sp_revoke_auth_token）</text>
+
+          <rect x="640" y="272" width="240" height="34" rx="6" fill="#fef2f2" stroke="#dc2626" stroke-width="1.6"/>
+          <text x="760" y="293" text-anchor="middle" font-size="11.5" font-weight="600" fill="#991b1b">強制撤銷（停用／改密／重設密碼）</text>
+
+          <path d="M490,232 L636,205" stroke="#d97706" stroke-width="1.6" fill="none" marker-end="url(#u-arr)"/>
+          <path d="M490,245 L636,247" stroke="#64748b" stroke-width="1.6" fill="none" marker-end="url(#u-arr)"/>
+          <path d="M490,258 L636,289" stroke="#dc2626" stroke-width="1.6" fill="none" marker-end="url(#u-arr-err)"/>
+          <text x="560" y="208" text-anchor="middle" font-size="10" fill="#b45309">超過 8h</text>
+          <text x="560" y="241" text-anchor="middle" font-size="10" fill="#475569">DELETE 單筆</text>
+          <text x="560" y="286" text-anchor="middle" font-size="10" fill="#dc2626">DELETE 全清</text>
+        </svg>
+      </div>
+
+      <h3>登入驗證流程圖（Login Flowchart）</h3>
+      <div style="overflow-x:auto;padding:12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;margin:12px 0;">
+        <svg viewBox="0 0 920 220" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;display:block;min-width:680px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans TC',sans-serif;">
+          <defs>
+            <marker id="lf-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M0,1 L10,5 L0,9 z" fill="#1d4ed8"/>
+            </marker>
+            <marker id="lf-err" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M0,1 L10,5 L0,9 z" fill="#dc2626"/>
+            </marker>
+          </defs>
+          <!-- Start -->
+          <rect x="16" y="42" width="125" height="52" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.8"/>
+          <text x="78" y="64" text-anchor="middle" font-size="12" font-weight="700" fill="#1e3a8a">POST /auth/login</text>
+          <text x="78" y="82" text-anchor="middle" font-size="10.5" fill="#475569">account + password</text>
+
+          <path d="M141,68 L176,68" stroke="#1d4ed8" stroke-width="1.8" marker-end="url(#lf-arr)"/>
+
+          <!-- Step 2: sp_get_login_user -->
+          <rect x="180" y="42" width="145" height="52" rx="8" fill="#ffffff" stroke="#0f172a" stroke-width="1.6"/>
+          <text x="252" y="64" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">sp_get_login_user</text>
+          <text x="252" y="82" text-anchor="middle" font-size="10" fill="#475569">查 password_hash/is_active</text>
+
+          <path d="M325,68 L360,68" stroke="#1d4ed8" stroke-width="1.8" marker-end="url(#lf-arr)"/>
+
+          <!-- Decision 1 -->
+          <polygon points="430,28 496,68 430,108 364,68" fill="#fffbeb" stroke="#d97706" stroke-width="1.8"/>
+          <text x="430" y="64" text-anchor="middle" font-size="11" font-weight="700" fill="#92400e">存在且啟用？</text>
+          <text x="430" y="80" text-anchor="middle" font-size="10" fill="#92400e">Bcrypt 相符？</text>
+
+          <!-- Error exit -->
+          <path d="M430,108 L430,152" stroke="#dc2626" stroke-width="1.8" marker-end="url(#lf-err)"/>
+          <text x="442" y="135" font-size="10.5" fill="#dc2626" font-weight="600">否</text>
+          <rect x="335" y="156" width="190" height="44" rx="6" fill="#fef2f2" stroke="#dc2626" stroke-width="1.6"/>
+          <text x="430" y="176" text-anchor="middle" font-size="11.5" font-weight="700" fill="#991b1b">HTTP 401 / 403</text>
+          <text x="430" y="192" text-anchor="middle" font-size="10" fill="#b91c1c">帳號密碼錯誤或帳號已停用</text>
+
+          <!-- Yes path -->
+          <path d="M496,68 L536,68" stroke="#1d4ed8" stroke-width="1.8" marker-end="url(#lf-arr)"/>
+          <text x="515" y="60" text-anchor="middle" font-size="10.5" fill="#059669" font-weight="700">是</text>
+
+          <!-- Step 3: sp_create_auth_token -->
+          <rect x="540" y="42" width="175" height="52" rx="8" fill="#ffffff" stroke="#0f172a" stroke-width="1.6"/>
+          <text x="627" y="64" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">sp_create_auth_token</text>
+          <text x="627" y="82" text-anchor="middle" font-size="10" fill="#475569">清過期 Token + 寫 SHA-256</text>
+
+          <path d="M715,68 L750,68" stroke="#1d4ed8" stroke-width="1.8" marker-end="url(#lf-arr)"/>
+
+          <!-- End -->
+          <rect x="754" y="42" width="150" height="52" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="1.8"/>
+          <text x="829" y="64" text-anchor="middle" font-size="12" font-weight="700" fill="#065f46">回傳 Bearer Token</text>
+          <text x="829" y="82" text-anchor="middle" font-size="10.5" fill="#047857">+ expires_at + 角色資料</text>
+        </svg>
+      </div>
     </section>
 
     <section class="section">

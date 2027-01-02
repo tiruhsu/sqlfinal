@@ -20,119 +20,218 @@
 
     <section class="section">
       <h2>呼叫鏈與技術標籤</h2>
-      <div class="call-chain"><span>public/index.php</span> <span class="arrow">→</span> <span>require_role(&#x27;manager&#x27; | &#x27;handler&#x27;) / custodian</span> <span class="arrow">→</span> <span>call_sp / call_sp_all / call_sp_out</span> <span class="arrow">→</span> <span>inspection / scrap / announcement SPs</span> <span class="arrow">→</span> <span>json_response()</span></div>
+      <div class="call-chain"><span>public/index.php (L528-L794)</span> <span class="arrow">→</span> <span>角色守衛 (manager/custodian/handler)</span> <span class="arrow">→</span> <span>call_sp / call_sp_all / call_sp_out</span> <span class="arrow">→</span> <span>json_response() 或 404</span></div>
       <h3>相關關鍵技術</h3>
       <div class="pills">
-  <a class="pill" href="../../tech.html#pdo-prepared">PDO 預處理語句</a>
   <a class="pill" href="../../tech.html#out-params">SP OUT 輸出參數</a>
   <a class="pill" href="../../tech.html#multi-rowset">多結果集處理</a>
   <a class="pill" href="../../tech.html#json-table">JSON_TABLE 批次解析</a>
-  <a class="pill" href="../../tech.html#sql-transaction">SQL 交易控制</a>
-  <a class="pill" href="../../tech.html#for-update">FOR UPDATE 悲觀鎖</a>
   <a class="pill" href="../../tech.html#signal-45000">SQLSTATE 45000 錯誤碼</a>
 </div>
     </section>
 
     <section class="section">
-      <h2>執行流程</h2>
-      <div class="flow-strip">
-  <div class="flow-step"><span class="step-num">Step 1</span><span class="step-title">設備抽查子系統</span><span class="step-desc">manager 建立任務（call_sp_out）、批次加入標的（JSON 陣列）、發通知、登錄結果與缺失、複查與結案；custodian 回報改善。</span></div>
-  <div class="flow-step"><span class="step-num">Step 2</span><span class="step-title">抽查結果雙結果集</span><span class="step-desc">GET /api/inspection/results 使用 call_sp_all 同時取得 audits 與 defects，並支援 scope=mine 篩選。</span></div>
-  <div class="flow-step"><span class="step-num">Step 3</span><span class="step-title">設備報廢子系統</span><span class="step-desc">custodian 提出申請（call_sp_out）；handler 依序執行審核、核准通知與完成報廢。</span></div>
-  <div class="flow-step"><span class="step-num">Step 4</span><span class="step-title">公告子系統</span><span class="step-desc">全體已登入者可查閱公告（all=1 含未生效/過期）；manager 或 handler 可新增、修改與刪除公告。</span></div>
+      <h2>分支決策流程圖</h2>
+      <div class="svg-diagram-box">
+  <svg viewBox="0 0 920 270" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="抽查、報廢與公告子系統路由決策流程圖">
+    <defs>
+      <marker id="arr-rtsubsys" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+      </marker>
+      <marker id="arr-rtsubsys-err" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626"/>
+      </marker>
+      <marker id="arr-rtsubsys-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669"/>
+      </marker>
+    </defs>
+    <!-- Start -->
+    <rect x="14" y="42" width="118" height="58" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.6"/>
+    <text x="73" y="66" text-anchor="middle" font-size="12" font-weight="700" fill="#1e3a8a">匹配三大子系統</text>
+    <text x="73" y="85" text-anchor="middle" font-size="10.5" fill="#475569">L528-L794 路由段</text>
+
+    <!-- Step 1 -->
+    <rect x="156" y="42" width="128" height="58" rx="8" fill="#f8fafc" stroke="#475569" stroke-width="1.5"/>
+    <text x="220" y="66" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">角色權限守衛</text>
+    <text x="220" y="85" text-anchor="middle" font-size="10.5" fill="#475569">manager/custodian/handler</text>
+
+    <!-- Decision 1 -->
+    <polygon points="370,30 436,71 370,112 304,71" fill="#fffbeb" stroke="#d97706" stroke-width="1.6"/>
+    <text x="370" y="67" text-anchor="middle" font-size="11.5" font-weight="700" fill="#92400e">角色與格式合法?</text>
+    <text x="370" y="83" text-anchor="middle" font-size="10" fill="#92400e">日期/布林/非空陣列</text>
+
+    <!-- Error 1 -->
+    <rect x="292" y="182" width="156" height="56" rx="8" fill="#fef2f2" stroke="#dc2626" stroke-width="1.5"/>
+    <text x="370" y="205" text-anchor="middle" font-size="11.5" font-weight="700" fill="#991b1b">json_error 401/403/422</text>
+    <text x="370" y="223" text-anchor="middle" font-size="10.5" fill="#b91c1c">權限不足或參數無效</text>
+
+    <!-- Step 2 -->
+    <rect x="470" y="42" width="134" height="58" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+    <text x="537" y="66" text-anchor="middle" font-size="12" font-weight="700" fill="#1e3a8a">呼叫子系統 SP</text>
+    <text x="537" y="85" text-anchor="middle" font-size="10.5" fill="#475569">call_sp / _all / _out</text>
+
+    <!-- Decision 2 -->
+    <polygon points="690,30 756,71 690,112 624,71" fill="#fffbeb" stroke="#d97706" stroke-width="1.6"/>
+    <text x="690" y="67" text-anchor="middle" font-size="11.5" font-weight="700" fill="#92400e">命中路由且成功?</text>
+    <text x="690" y="83" text-anchor="middle" font-size="10" fill="#92400e">未命中則落入 L790</text>
+
+    <!-- Error 2 -->
+    <rect x="612" y="182" width="156" height="56" rx="8" fill="#fef2f2" stroke="#dc2626" stroke-width="1.5"/>
+    <text x="690" y="205" text-anchor="middle" font-size="11.5" font-weight="700" fill="#991b1b">404 查無端點 / 45000</text>
+    <text x="690" y="223" text-anchor="middle" font-size="10.5" fill="#b91c1c">handle_pdo_exception</text>
+
+    <!-- Happy Path -->
+    <rect x="786" y="42" width="120" height="58" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="1.6"/>
+    <text x="846" y="66" text-anchor="middle" font-size="12" font-weight="700" fill="#065f46">json_response</text>
+    <text x="846" y="85" text-anchor="middle" font-size="10.5" fill="#047857">200 / 201 業務結果</text>
+
+    <!-- Arrows -->
+    <line x1="132" y1="71" x2="154" y2="71" stroke="#475569" stroke-width="1.5" marker-end="url(#arr-rtsubsys)"/>
+    <line x1="284" y1="71" x2="302" y2="71" stroke="#475569" stroke-width="1.5" marker-end="url(#arr-rtsubsys)"/>
+    <line x1="436" y1="71" x2="468" y2="71" stroke="#059669" stroke-width="1.5" marker-end="url(#arr-rtsubsys-ok)"/>
+    <text x="452" y="62" text-anchor="middle" font-size="10" fill="#047857">是</text>
+    <line x1="370" y1="112" x2="370" y2="180" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arr-rtsubsys-err)"/>
+    <text x="378" y="150" font-size="10.5" fill="#b91c1c">否（驗證失敗）</text>
+
+    <line x1="604" y1="71" x2="622" y2="71" stroke="#475569" stroke-width="1.5" marker-end="url(#arr-rtsubsys)"/>
+    <line x1="756" y1="71" x2="784" y2="71" stroke="#059669" stroke-width="1.5" marker-end="url(#arr-rtsubsys-ok)"/>
+    <text x="770" y="62" text-anchor="middle" font-size="10" fill="#047857">成功</text>
+    <line x1="690" y1="112" x2="690" y2="180" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arr-rtsubsys-err)"/>
+    <text x="698" y="150" font-size="10.5" fill="#b91c1c">未命中/例外</text>
+  </svg>
+  <div class="svg-caption">圖：三大子系統（Inspection/Scrap/Announcements）依角色分流，串接 call_sp_out、call_sp_all 與 404 尾端兜底</div>
 </div>
     </section>
 
     <section class="section">
-      <h2>輸入參數</h2>
+      <h2>輸入參數規格</h2>
       <table>
   <thead>
     <tr>
-      <th>參數 / 來源</th>
-      <th>型別 / 格式</th>
+      <th>參數名稱</th>
+      <th>方向／來源</th>
+      <th>型別</th>
+      <th>必填與驗證規則</th>
+      <th>完整中文說明</th>
+      <th>範例值</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>/api/inspection/*</code>（11 條路由）</td>
+      <td>Header + Path + JSON Body</td>
+      <td>日期、<code>property_ids[]</code>、<code>defects[]</code>、<code>passed: bool</code></td>
+      <td>建立/抽查/複查/結案限 <code>manager</code>；改善回報限 <code>custodian</code>；查詢 <code>/results</code> 支援 <code>?scope=mine</code></td>
+      <td>涵蓋抽查任務建立（<code>call_sp_out</code>）、批次加入標的（JSON 陣列）、發送通知、登錄結果、缺失回報與複查結案。</td>
+      <td><code>{"property_ids":["EQ-001","EQ-002"]}</code></td>
+    </tr>
+    <tr>
+      <td><code>/api/scrap*</code>（5 條路由）</td>
+      <td>Header + Path + JSON Body</td>
+      <td><code>{property_id, reason}</code> / <code>{approved: bool, comment}</code></td>
+      <td>申請限 <code>custodian</code>；審查/通知/結案限 <code>handler</code>；查詢支援 <code>?scope=mine</code></td>
+      <td>完整報廢生命週期：申請（<code>call_sp_out</code> 取 <code>application_id</code>）、承辦審查、核准通知與報廢結案。</td>
+      <td><code>{"approved":true,"comment":"符合報廢年限，同意報廢"}</code></td>
+    </tr>
+    <tr>
+      <td><code>/api/announcements*</code>（4 條路由）</td>
+      <td>Header + Path + JSON Body / Query</td>
+      <td><code>{announcement_type, title, content, effective_date, expiry_date}</code></td>
+      <td>新增/修改/刪除限 <code>manager</code> 或 <code>handler</code>；日期須為合法 <code>YYYY-MM-DD</code>；查詢支援 <code>?all=1</code></td>
+      <td>系統公告之列表查詢、發佈、部分更新與刪除。</td>
+      <td><code>{"announcement_type":"抽查公告","title":"114學年設備抽查","content":"請配合辦理","effective_date":"2026-04-01","expiry_date":"2026-06-30"}</code></td>
+    </tr>
+  </tbody>
+</table>
+    </section>
+
+    <section class="section">
+      <h2>輸出結果與副作用</h2>
+      <h3>回傳欄位拆解</h3>
+      <table>
+  <thead>
+    <tr>
+      <th>欄位／輸出項目</th>
+      <th>型別</th>
+      <th>可能值／格式</th>
       <th>說明</th>
     </tr>
   </thead>
   <tbody>
     <tr>
-      <td><code>GET/POST /api/inspection/tasks*</code></td>
-      <td><code>manager</code></td>
-      <td>任務列表、建立任務、加入抽查標的、發送通知、查詢任務抽查清單。</td>
-    </tr>
-    <tr>
-      <td><code>POST /api/inspection/audits/{id}/result|defects|close</code></td>
-      <td><code>manager</code></td>
-      <td>登錄抽查結果、新增缺失、結案。</td>
-    </tr>
-    <tr>
-      <td><code>POST /api/inspection/defects/{id}/{seq}/report|recheck</code></td>
-      <td><code>custodian</code> / <code>manager</code></td>
-      <td>保管人回報改善、管理員複查（<code>passed</code> 布林值）。</td>
+      <td><code>POST /api/inspection/tasks</code></td>
+      <td>JSON 物件（HTTP 201）</td>
+      <td><code>{"task_id": int}</code></td>
+      <td>由 <code>call_sp_out</code> 取回 <code>@out_task_id</code>。</td>
     </tr>
     <tr>
       <td><code>GET /api/inspection/results</code></td>
-      <td>已登入（選用 <code>scope=mine</code>）</td>
-      <td>以 <code>call_sp_all</code> 回傳 <code>{audits, defects}</code>。</td>
+      <td>JSON 物件（HTTP 200）</td>
+      <td><code>{"audits": [...], "defects": [...]}</code></td>
+      <td>由 <code>call_sp_all</code> 一次取回兩個結果集並分別格式化。</td>
     </tr>
     <tr>
-      <td><code>GET/POST /api/scrap</code> &amp; <code>/{id}/review|notify|complete</code></td>
-      <td>已登入 / <code>custodian</code> / <code>handler</code></td>
-      <td>報廢查詢、申請、審核、通知與完成報廢。</td>
+      <td><code>POST /api/scrap</code></td>
+      <td>JSON 物件（HTTP 201）</td>
+      <td><code>{"application_id": int}</code></td>
+      <td>由 <code>call_sp_out</code> 取回 <code>@out_app_id</code>。</td>
     </tr>
     <tr>
-      <td><code>GET/POST/PATCH/DELETE /api/announcements*</code></td>
-      <td>已登入 / <code>manager|handler</code></td>
-      <td>公告查詢與維護。</td>
+      <td><code>/api/announcements*</code></td>
+      <td>JSON 物件／陣列（200 / 201）</td>
+      <td><code>format_announcement_row()</code> 或 <code>{"ok": true}</code></td>
+      <td>含 <code>is_effective</code> 有效期間旗標。</td>
     </tr>
   </tbody>
 </table>
-    </section>
-
-    <section class="section">
-      <h2>輸出結果</h2>
+      <h3>具體回傳範例</h3>
+      <pre class="code"><code>// GET /api/inspection/results?scope=mine 回應範例（HTTP 200）
+{
+  &quot;audits&quot;: [
+    {
+      &quot;audit_id&quot;: 12,
+      &quot;task_id&quot;: 3,
+      &quot;academic_year&quot;: &quot;114&quot;,
+      &quot;property_id&quot;: &quot;EQ-2024-001&quot;,
+      &quot;audit_status&quot;: &quot;改善中&quot;,
+      &quot;defect_count&quot;: 1,
+      &quot;unfinished_defect_count&quot;: 1
+    }
+  ],
+  &quot;defects&quot;: [
+    {
+      &quot;audit_id&quot;: 12,
+      &quot;defect_seq&quot;: 1,
+      &quot;defect_type&quot;: &quot;標籤脫落&quot;,
+      &quot;improvement_status&quot;: &quot;待改善&quot;,
+      &quot;overdue_days&quot;: 0
+    }
+  ]
+}</code></pre>
+      <h3>資料庫與 HTTP 副作用</h3>
       <table>
   <thead>
     <tr>
-      <th>輸出項目</th>
-      <th>型別 / 狀態碼</th>
-      <th>說明</th>
+      <th>對象（DB / HTTP / 記憶體）</th>
+      <th>操作類型</th>
+      <th>具體影響與狀態碼</th>
     </tr>
   </thead>
   <tbody>
     <tr>
-      <td>建立資源</td>
-      <td><code>201 Created</code></td>
-      <td>回傳 <code>{"task_id": ...}</code>、<code>{"application_id": ...}</code> 或新建公告物件。</td>
+      <td>MySQL 抽查子系統表</td>
+      <td>呼叫 <code>sp_create_inspection_task</code>、<code>sp_add_audit_targets</code> 等 11 支 SP</td>
+      <td>驅動抽查狀態機（未通知 → 已通知 → 已抽查/改善中 → 已結案）。</td>
     </tr>
     <tr>
-      <td>查詢與操作</td>
-      <td><code>200 OK</code></td>
-      <td>回傳格式化陣列、雙結果集物件或 <code>{"ok": true}</code>。</td>
-    </tr>
-  </tbody>
-</table>
-    </section>
-
-    <section class="section">
-      <h2>錯誤處理與狀態碼</h2>
-      <table>
-  <thead>
-    <tr>
-      <th>錯誤 / 狀態碼</th>
-      <th>觸發條件</th>
-      <th>處理方式</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td><code>403 Forbidden</code></td>
-      <td>角色不符（manager / handler / custodian）</td>
-      <td>由 <code>require_role()</code> 或 SP 內權限檢查攔截。</td>
+      <td>MySQL 報廢子系統表</td>
+      <td>呼叫 <code>sp_apply_scrap</code>、<code>sp_review_scrap</code>、<code>sp_complete_scrap</code></td>
+      <td>連動設備狀態為「報廢申請中」，結案時依交易原子性完成報廢除帳。</td>
     </tr>
     <tr>
-      <td><code>404 / 409 / 422</code></td>
-      <td>狀態機不合法 / 日期錯誤 / 布林型別錯誤 / 查無資料</td>
-      <td>由 PHP 前置檢查與 SP 的 <code>SIGNAL SQLSTATE '45000'</code> 共同把關。</td>
+      <td>MySQL 公告表與 404 兜底</td>
+      <td>呼叫 <code>sp_*_announcement</code>；未命中任何路由則回傳 HTTP 404</td>
+      <td>若請求路徑皆不符合 <code>public/index.php</code> 任一路由，於第 790 行輸出 <code>{"detail":"查無此 API 端點"}</code>。</td>
     </tr>
   </tbody>
 </table>
@@ -141,21 +240,7 @@
     <section class="section">
       <h2>實際程式碼片段</h2>
       <p>擷取自 <code>public/index.php (L528-L794)</code>：</p>
-      <pre class="code"><code>        ]);
-        json_response([&#x27;ok&#x27; =&gt; true], 200);
-    }
-
-    if ($method === &#x27;GET&#x27; &amp;&amp; $path === &#x27;/api/inspection/results&#x27;) {
-        $user = require_authenticated_user($pdo);
-        $uid = (int) $user[&#x27;user_id&#x27;];
-        $mineOnly = (($_GET[&#x27;scope&#x27;] ?? &#x27;&#x27;) === &#x27;mine&#x27;);
-        $sets = call_sp_all($pdo, &#x27;CALL sp_get_audit_results(?)&#x27;, [$uid]);
-        $audits = isset($sets[0]) ? array_map(&#x27;format_audit_row&#x27;, $sets[0]) : [];
-        $defects = isset($sets[1]) ? array_map(&#x27;format_defect_row&#x27;, $sets[1]) : [];
-        if ($mineOnly) {
-            $audits = array_values(array_filter($audits, static fn(array $r): bool =&gt; $r[&#x27;custodian_id&#x27;] === $uid));
-            $defects = array_values(array_filter($defects, static fn(array $r): bool =&gt; $r[&#x27;custodian_id&#x27;] === $uid));
-        }
+      <pre class="code"><code>        }
         json_response([&#x27;audits&#x27; =&gt; $audits, &#x27;defects&#x27; =&gt; $defects], 200);
     }
 
@@ -205,12 +290,81 @@
             isset($body[&#x27;comment&#x27;]) ? (string) $body[&#x27;comment&#x27;] : &#x27;&#x27;,
         ]);
         json_response([&#x27;ok&#x27; =&gt; true], 200);
-    }</code></pre>
+    }
+
+    if ($method === &#x27;POST&#x27; &amp;&amp; preg_match(&#x27;#^/api/scrap/(\d+)/notify$#&#x27;, $path, $m)) {
+        $user = require_authenticated_user($pdo);
+        require_role($user, &#x27;handler&#x27;);
+        $appId = (int) $m[1];
+        $rows = call_sp($pdo, &#x27;CALL sp_send_scrap_notice(?, ?)&#x27;, [(int) $user[&#x27;user_id&#x27;], $appId]);
+        json_response($rows[0] ?? [], 200);
+    }
+
+    if ($method === &#x27;POST&#x27; &amp;&amp; preg_match(&#x27;#^/api/scrap/(\d+)/complete$#&#x27;, $path, $m)) {
+        $user = require_authenticated_user($pdo);
+        require_role($user, &#x27;handler&#x27;);
+        $appId = (int) $m[1];
+        call_sp($pdo, &#x27;CALL sp_complete_scrap(?, ?)&#x27;, [(int) $user[&#x27;user_id&#x27;], $appId]);
+        json_response([&#x27;ok&#x27; =&gt; true], 200);
+    }
+
+    // =========================================================================
+    // Announcements（公告子系統 -&gt; announcement_subsystem.sql）
+    // =========================================================================
+    if ($method === &#x27;GET&#x27; &amp;&amp; $path === &#x27;/api/announcements&#x27;) {
+        $user = require_authenticated_user($pdo);
+        $includeAll = (isset($_GET[&#x27;all&#x27;]) &amp;&amp; ($_GET[&#x27;all&#x27;] === &#x27;1&#x27; || strtolower((string) $_GET[&#x27;all&#x27;]) === &#x27;true&#x27;)) ? 1 : 0;
+        $rows = call_sp($pdo, &#x27;CALL sp_list_announcements(?, ?)&#x27;, [(int) $user[&#x27;user_id&#x27;], $includeAll]);
+        json_response(array_map(&#x27;format_announcement_row&#x27;, $rows), 200);
+    }
+
+    if ($method === &#x27;POST&#x27; &amp;&amp; $path === &#x27;/api/announcements&#x27;) {
+        $user = require_authenticated_user($pdo);
+        require_role($user, &#x27;manager&#x27;, &#x27;handler&#x27;);
+        $body = read_json_object();
+        $eff = isset($body[&#x27;effective_date&#x27;]) &amp;&amp; is_string($body[&#x27;effective_date&#x27;]) ? $body[&#x27;effective_date&#x27;] : null;
+        $exp = isset($body[&#x27;expiry_date&#x27;]) &amp;&amp; is_string($body[&#x27;expiry_date&#x27;]) ? $body[&#x27;expiry_date&#x27;] : null;
+        if (!is_valid_date($eff) || !is_valid_date($exp)) {
+            json_error(&#x27;effective_date 與 expiry_date 須為合法 YYYY-MM-DD 日期&#x27;, 422);
+        }
+        $rows = call_sp($pdo, &#x27;CALL sp_create_announcement(?, ?, ?, ?, ?, ?)&#x27;, [
+            (int) $user[&#x27;user_id&#x27;],
+            isset($body[&#x27;announcement_type&#x27;]) ? (string) $body[&#x27;announcement_type&#x27;] : &#x27;&#x27;,
+            isset($body[&#x27;title&#x27;]) ? (string) $body[&#x27;title&#x27;] : &#x27;&#x27;,
+            isset($body[&#x27;content&#x27;]) ? (string) $body[&#x27;content&#x27;] : &#x27;&#x27;,
+            $eff,
+            $exp,
+        ]);
+        json_response(format_announcement_row($rows[0]), 201);
+    }
+
+    if ($method === &#x27;PATCH&#x27; &amp;&amp; preg_match(&#x27;#^/api/announcements/(\d+)$#&#x27;, $path, $m)) {
+        $user = require_authenticated_user($pdo);
+        require_role($user, &#x27;manager&#x27;, &#x27;handler&#x27;);
+        $id = (int) $m[1];
+        $body = read_json_object();
+        $patchJson = json_encode($body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $rows = call_sp($pdo, &#x27;CALL sp_update_announcement(?, ?, ?)&#x27;, [(int) $user[&#x27;user_id&#x27;], $id, $patchJson]);
+        json_response(format_announcement_row($rows[0]), 200);
+    }
+
+    if ($method === &#x27;DELETE&#x27; &amp;&amp; preg_match(&#x27;#^/api/announcements/(\d+)$#&#x27;, $path, $m)) {
+        $user = require_authenticated_user($pdo);
+        require_role($user, &#x27;manager&#x27;, &#x27;handler&#x27;);
+        $id = (int) $m[1];
+        call_sp($pdo, &#x27;CALL sp_delete_announcement(?, ?)&#x27;, [(int) $user[&#x27;user_id&#x27;], $id]);
+        json_response([&#x27;ok&#x27; =&gt; true], 200);
+    }
+
+    json_error(&#x27;查無此 API 端點&#x27;, 404);
+} catch (PDOException $e) {
+    handle_pdo_exception($e);
+}</code></pre>
       <h3>設計重點</h3>
-      <p>路由表最後一行以 <code>json_error('查無此 API 端點', 404)</code> 兜底，並由外層 <code>catch (PDOException $e)</code> 統一呼叫 <code>handle_pdo_exception($e)</code>。</p>
+      <p>本區段完整展現三種資料庫呼叫封裝（<code>call_sp</code>、<code>call_sp_all</code>、<code>call_sp_out</code>）與 JSON 陣列批次傳遞的協同運作，並在檔案尾端以單一 <code>try / catch (PDOException)</code> 統一收斂例外處理。</p>
     </section>
 
-    <nav class="prev-next" aria-label="頁面導覽">  <a class="prev" href="./router_equipment_maint.html"><span class="dir">← 上一篇</span><span class="title">路由群組：設備管理與維修紀錄</span></a>  <span style="flex:1"></span></nav>
+    <nav class="prev-next" aria-label="頁面導覽">  <a class="prev" href="./router_equipment_maint.html"><span class="dir">← 上一篇</span><span class="title">路由群組：設備管理與維修紀錄</span></a>  <a class="next" href="../../tech.html"><span class="dir">下一篇 →</span><span class="title">關鍵技術索引</span></a></nav>
   </div>
 </body>
 </html>

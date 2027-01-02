@@ -28,16 +28,47 @@
     <section class="section">
       <h2>執行流程</h2>
       <div class="flow-strip"><div class="flow-step">JOIN CUSTODIAN 與 USER_ACCOUNT</div><div class="flow-step">JOIN UNIT 取得單位名稱</div></div>
+      <h3>決策與執行流程圖</h3>
+      <div style="overflow-x:auto;padding:12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;margin:12px 0;">
+<svg viewBox="0 0 820 288" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;display:block;max-width:820px;margin:0 auto;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans TC',sans-serif;">
+<defs>
+  <marker id="a-vcustodianlist" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" fill="#1d4ed8"/></marker>
+  <marker id="e-vcustodianlist" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" fill="#dc2626"/></marker>
+</defs>
+<rect x="70" y="20" width="340" height="52" rx="26" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.8"/>
+<text x="240" y="42" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1e3a8a">查詢檢視表 v_custodian_list</text>
+<text x="240" y="60" text-anchor="middle" font-size="10.5" fill="#475569">即時執行底層 SELECT 定義</text>
+<path d="M240,72 L240,101" stroke="#1d4ed8" stroke-width="1.6" marker-end="url(#a-vcustodianlist)"/>
+<rect x="70" y="104" width="340" height="52" rx="8" fill="#ffffff" stroke="#0f172a" stroke-width="1.6"/>
+<text x="240" y="126" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">關聯資料表查詢</text>
+<text x="240" y="144" text-anchor="middle" font-size="10.5" fill="#475569">UNIT / USER_ACCOUNT / CUSTODIAN</text>
+<path d="M240,156 L240,185" stroke="#1d4ed8" stroke-width="1.6" marker-end="url(#a-vcustodianlist)"/>
+<rect x="70" y="188" width="340" height="52" rx="26" fill="#ecfdf5" stroke="#059669" stroke-width="1.8"/>
+<text x="240" y="210" text-anchor="middle" font-size="12.5" font-weight="700" fill="#065f46">回傳檢視表結果集</text>
+<text x="240" y="228" text-anchor="middle" font-size="10.5" fill="#047857">供預存程序或後端 API 查詢</text>
+</svg>
+</div>
     </section>
 
     <section class="section">
       <h2>輸入規格（Input）</h2>
-      <table><thead><tr><th>參數 / 來源</th><th>型別</th><th>說明</th></tr></thead><tbody><tr><td>底層資料表</td><td>Tables</td><td>即時關聯查詢</td></tr></tbody></table>
+      <table><thead><tr><th>參數名稱</th><th>方向／來源</th><th>型別</th><th>必填與驗證規則</th><th>完整中文說明</th><th>範例值</th></tr></thead><tbody><tr><td><code>CUSTODIAN</code></td><td>來源資料表</td><td>InnoDB Table</td><td>檢視表即時關聯讀取</td><td>提供 使用者子類別：財產保管人 欄位作為檢視表查詢基礎。</td><td><code>SELECT * FROM v_custodian_list</code></td></tr><tr><td><code>USER_ACCOUNT</code></td><td>來源資料表</td><td>InnoDB Table</td><td>檢視表即時關聯讀取</td><td>提供 使用者帳號主檔（含密碼雜湊與啟用狀態） 欄位作為檢視表查詢基礎。</td><td><code>SELECT * FROM v_custodian_list</code></td></tr><tr><td><code>UNIT</code></td><td>來源資料表</td><td>InnoDB Table</td><td>檢視表即時關聯讀取</td><td>提供 單位主檔（行政／教學／研究單位） 欄位作為檢視表查詢基礎。</td><td><code>SELECT * FROM v_custodian_list</code></td></tr></tbody></table>
     </section>
 
     <section class="section">
       <h2>輸出與副作用（Output）</h2>
+      <h3>回傳欄位與副作用明細</h3>
       <table><thead><tr><th>輸出項目 / 欄位</th><th>型別 / 結構</th><th>說明</th></tr></thead><tbody><tr><td>保管人清單欄位</td><td>Result Set</td><td>user_id, name, person_type, unit_id, unit_name</td></tr></tbody></table>
+      <h3>回傳結果範例（JSON / SQL）</h3>
+      <pre class="code"><code>{
+  &quot;user_id&quot;: 3,
+  &quot;name&quot;: &quot;林美華&quot;,
+  &quot;person_type&quot;: &quot;教師&quot;,
+  &quot;unit_id&quot;: 1,
+  &quot;unit_name&quot;: &quot;資訊工程學系&quot;
+}</code></pre>
+      <h3>資料庫讀寫影響（Tables Read / Written）</h3>
+      <table><thead><tr><th>資料表／檢視表名稱</th><th>操作類型 (READ / WRITE)</th><th>影響說明</th></tr></thead><tbody><tr><td><code>UNIT</code></td><td>READ</td><td>單位主檔（行政／教學／研究單位）</td></tr><tr><td><code>USER_ACCOUNT</code></td><td>READ</td><td>使用者帳號主檔（含密碼雜湊與啟用狀態）</td></tr><tr><td><code>CUSTODIAN</code></td><td>READ</td><td>使用者子類別：財產保管人</td></tr></tbody></table>
     </section>
 
     <section class="section">

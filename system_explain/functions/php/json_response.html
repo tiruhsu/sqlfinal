@@ -20,89 +20,193 @@
 
     <section class="section">
       <h2>呼叫鏈與技術標籤</h2>
-      <div class="call-chain"><span>任意 API 端點 / auth.php / handle_pdo_exception()</span> <span class="arrow">→</span> <span>json_error() → json_response()</span> <span class="arrow">→</span> <span>http_response_code + json_encode</span> <span class="arrow">→</span> <span>exit</span></div>
+      <div class="call-chain"><span>路由處理器 / 例外處理器</span> <span class="arrow">→</span> <span>json_error() → json_response()</span> <span class="arrow">→</span> <span>http_response_code + header + json_encode</span> <span class="arrow">→</span> <span>exit (never)</span></div>
       <h3>相關關鍵技術</h3>
       <div class="pills">
-  <a class="pill" href="../../tech.html#utf8mb4-collation">utf8mb4 編碼與排序</a>
   <a class="pill" href="../../tech.html#cors">CORS 跨來源存取</a>
+  <a class="pill" href="../../tech.html#signal-45000">SQLSTATE 45000 錯誤碼</a>
 </div>
     </section>
 
     <section class="section">
-      <h2>執行流程</h2>
-      <div class="flow-strip">
-  <div class="flow-step"><span class="step-num">Step 1</span><span class="step-title">設定 HTTP 狀態碼</span><span class="step-desc">呼叫 http_response_code($status) 指定 200 / 201 / 401 / 403 / 404 / 422 等狀態。</span></div>
-  <div class="flow-step"><span class="step-num">Step 2</span><span class="step-title">設定回應標頭</span><span class="step-desc">輸出 Content-Type: application/json; charset=utf-8。</span></div>
-  <div class="flow-step"><span class="step-num">Step 3</span><span class="step-title">序列化 JSON</span><span class="step-desc">使用 JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES 保留中文與斜線可讀性。</span></div>
-  <div class="flow-step"><span class="step-num">Step 4</span><span class="step-title">立即結束執行</span><span class="step-desc">呼叫 exit，搭配 PHP 8.1+ never 回傳型別確保後續程式碼不會意外執行。</span></div>
+      <h2>分支決策流程圖</h2>
+      <div class="svg-diagram-box">
+  <svg viewBox="0 0 920 270" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="json_response() 與 json_error() 輸出流程圖">
+    <defs>
+      <marker id="arr-jsonresp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+      </marker>
+      <marker id="arr-jsonresp-err" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626"/>
+      </marker>
+      <marker id="arr-jsonresp-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669"/>
+      </marker>
+    </defs>
+    <!-- Start -->
+    <rect x="14" y="42" width="118" height="58" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.6"/>
+    <text x="73" y="66" text-anchor="middle" font-size="12" font-weight="700" fill="#1e3a8a">呼叫回應函式</text>
+    <text x="73" y="85" text-anchor="middle" font-size="10.5" fill="#475569">成功資料或錯誤訊息</text>
+
+    <!-- Step 1 -->
+    <rect x="156" y="42" width="128" height="58" rx="8" fill="#f8fafc" stroke="#475569" stroke-width="1.5"/>
+    <text x="220" y="66" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">判斷呼叫入口</text>
+    <text x="220" y="85" text-anchor="middle" font-size="10.5" fill="#475569">json_error 或 json_response</text>
+
+    <!-- Decision 1 -->
+    <polygon points="370,30 436,71 370,112 304,71" fill="#fffbeb" stroke="#d97706" stroke-width="1.6"/>
+    <text x="370" y="67" text-anchor="middle" font-size="11.5" font-weight="700" fill="#92400e">是否為錯誤回應?</text>
+    <text x="370" y="83" text-anchor="middle" font-size="10" fill="#92400e">json_error($detail, $status)</text>
+
+    <!-- Error 1 -->
+    <rect x="292" y="182" width="156" height="56" rx="8" fill="#fef2f2" stroke="#dc2626" stroke-width="1.5"/>
+    <text x="370" y="205" text-anchor="middle" font-size="11.5" font-weight="700" fill="#991b1b">直接傳入 $data</text>
+    <text x="370" y="223" text-anchor="middle" font-size="10.5" fill="#b91c1c">如 200 / 201 物件或陣列</text>
+
+    <!-- Step 2 -->
+    <rect x="470" y="42" width="134" height="58" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+    <text x="537" y="66" text-anchor="middle" font-size="12" font-weight="700" fill="#1e3a8a">包裝 [&#x27;detail&#x27; =&gt; ...]</text>
+    <text x="537" y="85" text-anchor="middle" font-size="10.5" fill="#475569">統一錯誤 JSON 結構</text>
+
+    <!-- Decision 2 -->
+    <polygon points="690,30 756,71 690,112 624,71" fill="#fffbeb" stroke="#d97706" stroke-width="1.6"/>
+    <text x="690" y="67" text-anchor="middle" font-size="11.5" font-weight="700" fill="#92400e">設定 Header 與編碼</text>
+    <text x="690" y="83" text-anchor="middle" font-size="10" fill="#92400e">UTF-8 / UNESCAPED</text>
+
+    <!-- Error 2 -->
+    <rect x="612" y="182" width="156" height="56" rx="8" fill="#fef2f2" stroke="#dc2626" stroke-width="1.5"/>
+    <text x="690" y="205" text-anchor="middle" font-size="11.5" font-weight="700" fill="#991b1b">輸出至 PHP Output</text>
+    <text x="690" y="223" text-anchor="middle" font-size="10.5" fill="#b91c1c">echo JSON 字串</text>
+
+    <!-- Happy Path -->
+    <rect x="786" y="42" width="120" height="58" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="1.6"/>
+    <text x="846" y="66" text-anchor="middle" font-size="12" font-weight="700" fill="#065f46">exit (never)</text>
+    <text x="846" y="85" text-anchor="middle" font-size="10.5" fill="#047857">立即終止 HTTP 請求</text>
+
+    <!-- Arrows -->
+    <line x1="132" y1="71" x2="154" y2="71" stroke="#475569" stroke-width="1.5" marker-end="url(#arr-jsonresp)"/>
+    <line x1="284" y1="71" x2="302" y2="71" stroke="#475569" stroke-width="1.5" marker-end="url(#arr-jsonresp)"/>
+    <line x1="436" y1="71" x2="468" y2="71" stroke="#059669" stroke-width="1.5" marker-end="url(#arr-jsonresp-ok)"/>
+    <text x="452" y="62" text-anchor="middle" font-size="10" fill="#047857">是（包裝 detail）</text>
+    <line x1="370" y1="112" x2="370" y2="180" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arr-jsonresp-err)"/>
+    <text x="378" y="150" font-size="10.5" fill="#b91c1c">否（直接輸出）</text>
+
+    <line x1="604" y1="71" x2="622" y2="71" stroke="#475569" stroke-width="1.5" marker-end="url(#arr-jsonresp)"/>
+    <line x1="756" y1="71" x2="784" y2="71" stroke="#059669" stroke-width="1.5" marker-end="url(#arr-jsonresp-ok)"/>
+    <text x="770" y="62" text-anchor="middle" font-size="10" fill="#047857">終止執行</text>
+    <line x1="690" y1="112" x2="690" y2="180" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arr-jsonresp-err)"/>
+    <text x="698" y="150" font-size="10.5" fill="#b91c1c">輸出完畢</text>
+  </svg>
+  <div class="svg-caption">圖：json_error() 包裝 detail 鍵後委派 json_response() 設定狀態碼、標頭、編碼輸出並強制 exit</div>
 </div>
     </section>
 
     <section class="section">
-      <h2>輸入參數</h2>
+      <h2>輸入參數規格</h2>
       <table>
   <thead>
     <tr>
-      <th>參數 / 來源</th>
-      <th>型別 / 格式</th>
-      <th>說明</th>
+      <th>參數名稱</th>
+      <th>方向／來源</th>
+      <th>型別</th>
+      <th>必填與驗證規則</th>
+      <th>完整中文說明</th>
+      <th>範例值</th>
     </tr>
   </thead>
   <tbody>
     <tr>
       <td><code>$data</code></td>
+      <td><code>json_response</code> 參數（IN）</td>
       <td><code>mixed</code></td>
-      <td>欲序列化為 JSON 的陣列或資料結構。</td>
+      <td>必填；須可被 <code>json_encode()</code> 序列化</td>
+      <td>欲回傳給前端的資料物件、陣列或純量值。</td>
+      <td><code>['ok' =&gt; true]</code></td>
     </tr>
     <tr>
       <td><code>$status</code></td>
+      <td>函式參數（IN）</td>
       <td><code>int</code></td>
-      <td>HTTP 狀態碼（<code>json_response</code> 預設 <code>200</code>）。</td>
+      <td><code>json_response</code> 預設 <code>200</code>；<code>json_error</code> 必填</td>
+      <td>HTTP 回應狀態碼（如 200、201、401、403、404、409、422、500、503）。</td>
+      <td><code>201</code></td>
     </tr>
     <tr>
       <td><code>$detail</code></td>
+      <td><code>json_error</code> 參數（IN）</td>
       <td><code>string</code></td>
-      <td><code>json_error()</code> 專用錯誤訊息，會包裝為 <code>{"detail": ...}</code>。</td>
+      <td>必填；簡明中文錯誤說明</td>
+      <td>錯誤原因描述，會自動包裝為 <code>['detail' =&gt; $detail]</code> 供前端統一顯示。</td>
+      <td><code>'查無此 API 端點'</code></td>
     </tr>
   </tbody>
 </table>
     </section>
 
     <section class="section">
-      <h2>輸出結果</h2>
+      <h2>輸出結果與副作用</h2>
+      <h3>回傳欄位拆解</h3>
       <table>
   <thead>
     <tr>
-      <th>輸出項目</th>
-      <th>型別 / 狀態碼</th>
+      <th>欄位／輸出項目</th>
+      <th>型別</th>
+      <th>可能值／格式</th>
       <th>說明</th>
     </tr>
   </thead>
   <tbody>
     <tr>
-      <td>HTTP Body</td>
+      <td>HTTP Status</td>
+      <td><code>int</code></td>
+      <td>200 / 201 / 4xx / 5xx</td>
+      <td>透過 <code>http_response_code($status)</code> 設定。</td>
+    </tr>
+    <tr>
+      <td>Content-Type</td>
+      <td>HTTP Header</td>
       <td><code>application/json; charset=utf-8</code></td>
-      <td>JSON 字串；函式宣告為 <code>never</code>，不會返回呼叫端。</td>
+      <td>明確宣告 UTF-8 編碼之 JSON 回應。</td>
+    </tr>
+    <tr>
+      <td>Response Body</td>
+      <td>UTF-8 JSON 字串</td>
+      <td>不跳脫中文與斜線</td>
+      <td>使用 <code>JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES</code> 編碼輸出。</td>
     </tr>
   </tbody>
 </table>
-    </section>
+      <h3>具體回傳範例</h3>
+      <pre class="code"><code>// json_response([&#x27;application_id&#x27; =&gt; 15], 201)
+HTTP/1.1 201 Created
+Content-Type: application/json; charset=utf-8
 
-    <section class="section">
-      <h2>錯誤處理與狀態碼</h2>
+{&quot;application_id&quot;:15}
+
+// json_error(&#x27;帳號或密碼錯誤&#x27;, 401)
+HTTP/1.1 401 Unauthorized
+Content-Type: application/json; charset=utf-8
+
+{&quot;detail&quot;:&quot;帳號或密碼錯誤&quot;}</code></pre>
+      <h3>資料庫與 HTTP 副作用</h3>
       <table>
   <thead>
     <tr>
-      <th>錯誤 / 狀態碼</th>
-      <th>觸發條件</th>
-      <th>處理方式</th>
+      <th>對象（DB / HTTP / 記憶體）</th>
+      <th>操作類型</th>
+      <th>具體影響與狀態碼</th>
     </tr>
   </thead>
   <tbody>
     <tr>
-      <td>無額外錯誤</td>
-      <td>—</td>
-      <td>所有錯誤回應皆透過 <code>json_error()</code> 維持統一的 <code>{"detail": "..."}</code> 契約。</td>
+      <td>HTTP 回應標頭與主體</td>
+      <td>寫入狀態碼、<code>Content-Type</code> 與 JSON Body</td>
+      <td>直接送出最終回應內容給用戶端。</td>
+    </tr>
+    <tr>
+      <td>PHP 行程控制</td>
+      <td>呼叫 <code>exit</code>（PHP 8.1+ <code>never</code> 回傳型別）</td>
+      <td>保證函式呼叫後不會再執行後續路由程式碼，防止意外重複輸出。</td>
     </tr>
   </tbody>
 </table>
@@ -124,7 +228,7 @@ function json_error(string $detail, int $status): never
     json_response([&#x27;detail&#x27; =&gt; $detail], $status);
 }</code></pre>
       <h3>設計重點</h3>
-      <p>統一採用 <code>{"detail": "..."}</code> 錯誤格式，使前端 <code>api()</code> 封裝函式能以一致邏輯顯示錯誤訊息。</p>
+      <p>採用 PHP 8.1 的 <code>never</code> 回傳型別宣告，讓靜態分析工具與開發者明確知道呼叫後必然終止執行，無須在每個路由後方補寫 <code>return;</code>。</p>
     </section>
 
     <nav class="prev-next" aria-label="頁面導覽">  <a class="prev" href="./require_authenticated_custodian.html"><span class="dir">← 上一篇</span><span class="title">require_authenticated_custodian()</span></a>  <a class="next" href="./handle_pdo_exception.html"><span class="dir">下一篇 →</span><span class="title">handle_pdo_exception()</span></a></nav>

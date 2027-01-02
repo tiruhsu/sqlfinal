@@ -23,6 +23,100 @@
         </div>
 
         <div class="section">
+            <h2>架構與資料流程圖（離線向量圖）</h2>
+
+            <h3>1. 公告有效期間判斷與管理流程（<code>v_announcement_detail</code> / <code>sp_list_announcements</code>）</h3>
+            <div style="overflow-x:auto;margin:12px 0;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px;">
+                <svg viewBox="0 0 860 225" width="860" height="225" xmlns="http://www.w3.org/2000/svg" style="max-width:100%;height:auto;display:block;margin:0 auto;font-family:'Segoe UI','Noto Sans TC','Microsoft JhengHei',sans-serif;">
+                    <defs>
+                        <marker id="arr-an" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                            <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+                        </marker>
+                        <marker id="arr-an-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                            <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669"/>
+                        </marker>
+                    </defs>
+                    <!-- Step 1: 查詢請求 -->
+                    <rect x="20" y="76" width="150" height="58" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="2"/>
+                    <text x="95" y="101" text-anchor="middle" font-size="13" font-weight="700" fill="#1e3a8a">sp_list_announcements</text>
+                    <text x="95" y="119" text-anchor="middle" font-size="10.5" fill="#475569">驗證有效使用者帳號</text>
+                    <line x1="170" y1="105" x2="218" y2="105" stroke="#475569" stroke-width="2" marker-end="url(#arr-an)"/>
+                    <!-- Diamond 1: 管理/報廢人員且 include_all=1? -->
+                    <polygon points="325,52 428,105 325,158 222,105" fill="#fffbeb" stroke="#d97706" stroke-width="2"/>
+                    <text x="325" y="100" text-anchor="middle" font-size="11.5" font-weight="700" fill="#92400e">管理／報廢人員</text>
+                    <text x="325" y="117" text-anchor="middle" font-size="11" fill="#92400e">且 include_all=1？</text>
+                    <!-- Yes branch (top) -->
+                    <path d="M 325 52 L 325 26 L 610 26 L 610 50" fill="none" stroke="#059669" stroke-width="2" marker-end="url(#arr-an-ok)"/>
+                    <text x="468" y="20" text-anchor="middle" font-size="11" font-weight="600" fill="#065f46">是：回傳全部公告（含未生效／已過期）</text>
+                    <!-- No branch (right) -->
+                    <line x1="428" y1="105" x2="496" y2="105" stroke="#475569" stroke-width="2" marker-end="url(#arr-an)"/>
+                    <text x="462" y="96" text-anchor="middle" font-size="11" fill="#334155">否</text>
+                    <!-- Effective window check -->
+                    <rect x="500" y="54" width="336" height="102" rx="10" fill="#ecfdf5" stroke="#059669" stroke-width="2"/>
+                    <text x="668" y="78" text-anchor="middle" font-size="13" font-weight="700" fill="#065f46">v_announcement_detail 有效期間過濾</text>
+                    <text x="668" y="100" text-anchor="middle" font-size="11.5" fill="#047857">is_effective = 1 條件：</text>
+                    <text x="668" y="120" text-anchor="middle" font-size="11" font-family="Consolas,monospace" fill="#0f172a">(effective_start IS NULL OR CURDATE() &gt;= effective_start)</text>
+                    <text x="668" y="138" text-anchor="middle" font-size="11" font-family="Consolas,monospace" fill="#0f172a">AND (effective_end IS NULL OR CURDATE() &lt;= effective_end)</text>
+                    <!-- Footer -->
+                    <text x="430" y="205" text-anchor="middle" font-size="11" fill="#64748b">※ 新增／更新／刪除公告由設備管理人員或報廢處理人員操作；更新與刪除僅限原發布者（publisher_id = p_actor_id）</text>
+                </svg>
+            </div>
+
+            <h3>2. 依角色彙整之儀表板資料管線（<code>sp_get_dashboard</code> / <code>charts</code> / <code>recent_activity</code>）</h3>
+            <div style="overflow-x:auto;margin:12px 0;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px;">
+                <svg viewBox="0 0 880 250" width="880" height="250" xmlns="http://www.w3.org/2000/svg" style="max-width:100%;height:auto;display:block;margin:0 auto;font-family:'Segoe UI','Noto Sans TC','Microsoft JhengHei',sans-serif;">
+                    <defs>
+                        <marker id="arr-db" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                            <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+                        </marker>
+                    </defs>
+                    <!-- Left: Actor Role -->
+                    <rect x="18" y="92" width="160" height="66" rx="10" fill="#eff6ff" stroke="#1d4ed8" stroke-width="2"/>
+                    <text x="98" y="118" text-anchor="middle" font-size="13" font-weight="700" fill="#1e3a8a">登入使用者</text>
+                    <text x="98" y="138" text-anchor="middle" font-size="11" fill="#475569">查 USER_ROLE 判定角色</text>
+
+                    <!-- Fan out to 3 roles -->
+                    <path d="M 178 125 L 222 125 L 222 48 L 256 48" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#arr-db)"/>
+                    <line x1="178" y1="125" x2="256" y2="125" stroke="#475569" stroke-width="1.8" marker-end="url(#arr-db)"/>
+                    <path d="M 178 125 L 222 125 L 222 202 L 256 202" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#arr-db)"/>
+
+                    <!-- Role 1: 財產保管人 -->
+                    <rect x="260" y="18" width="265" height="60" rx="8" fill="#ffffff" stroke="#0284c7" stroke-width="1.8"/>
+                    <text x="392" y="42" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0369a1">財產保管人（Custodian）</text>
+                    <text x="392" y="62" text-anchor="middle" font-size="10.5" fill="#475569">個人保管設備數、待改善缺失、個人報廢進度</text>
+
+                    <!-- Role 2: 設備管理人員 -->
+                    <rect x="260" y="95" width="265" height="60" rx="8" fill="#ffffff" stroke="#059669" stroke-width="1.8"/>
+                    <text x="392" y="119" text-anchor="middle" font-size="12.5" font-weight="700" fill="#065f46">設備管理人員（Equipment Admin）</text>
+                    <text x="392" y="139" text-anchor="middle" font-size="10.5" fill="#475569">全校設備總數、進行中抽查、待複查缺失</text>
+
+                    <!-- Role 3: 報廢處理人員 -->
+                    <rect x="260" y="172" width="265" height="60" rx="8" fill="#ffffff" stroke="#d97706" stroke-width="1.8"/>
+                    <text x="392" y="196" text-anchor="middle" font-size="12.5" font-weight="700" fill="#92400e">報廢處理人員（Scrap Handler）</text>
+                    <text x="392" y="216" text-anchor="middle" font-size="10.5" fill="#475569">待審核報廢申請、待通知／待完成報廢件數</text>
+
+                    <!-- Converge to Dashboard Outputs -->
+                    <path d="M 525 48 L 568 48 L 568 125 L 600 125" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#arr-db)"/>
+                    <line x1="525" y1="125" x2="600" y2="125" stroke="#475569" stroke-width="1.8" marker-end="url(#arr-db)"/>
+                    <path d="M 525 202 L 568 202 L 568 125 L 600 125" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#arr-db)"/>
+
+                    <!-- Right: Output Panel -->
+                    <rect x="604" y="28" width="258" height="194" rx="10" fill="#f8fafc" stroke="#1d4ed8" stroke-width="2"/>
+                    <text x="733" y="54" text-anchor="middle" font-size="13" font-weight="700" fill="#1e3a8a">儀表板聚合輸出</text>
+                    <rect x="620" y="68" width="226" height="40" rx="6" fill="#eff6ff" stroke="#bfdbfe"/>
+                    <text x="733" y="86" text-anchor="middle" font-size="11.5" font-weight="600" fill="#0f172a">sp_get_dashboard</text>
+                    <text x="733" y="101" text-anchor="middle" font-size="10" fill="#475569">角色權限 KPI 統計單列回傳</text>
+                    <rect x="620" y="116" width="226" height="40" rx="6" fill="#ecfdf5" stroke="#a7f3d0"/>
+                    <text x="733" y="134" text-anchor="middle" font-size="11.5" font-weight="600" fill="#0f172a">sp_get_dashboard_charts</text>
+                    <text x="733" y="149" text-anchor="middle" font-size="10" fill="#475569">近 7 年購置長條圖＋單位圓餅圖</text>
+                    <rect x="620" y="164" width="226" height="40" rx="6" fill="#fffbeb" stroke="#fde68a"/>
+                    <text x="733" y="182" text-anchor="middle" font-size="11.5" font-weight="600" fill="#0f172a">sp_get_recent_activity</text>
+                    <text x="733" y="197" text-anchor="middle" font-size="10" fill="#475569">異動／維修／報廢 UNION ALL 時間軸</text>
+                </svg>
+            </div>
+        </div>
+
+        <div class="section">
             <h2>預存程序（Stored Procedures，共 10 個）</h2>
             <table class="table">
                 <thead><tr><th>預存程序</th><th>功能說明</th></tr></thead>

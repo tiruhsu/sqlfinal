@@ -22,6 +22,68 @@
       <h2>模組定位與職責</h2>
       <p>PHP 共用函式庫由 <code>src/db.php</code>、<code>src/auth.php</code> 與 <code>src/response.php</code> 三個檔案組成，提供資料庫連線與 Stored Procedure 呼叫封裝、Bearer Token 與角色權限守衛，以及統一的 JSON 回應、例外轉譯與資料列格式化機制。</p>
       <div class="call-chain"><span>public/index.php</span> <span class="arrow">→</span> <span>src/auth.php（身分與角色）</span> <span class="arrow">→</span> <span>src/db.php（PDO CALL SP）</span> <span class="arrow">→</span> <span>src/response.php（格式化 / 例外轉譯）</span></div>
+      <div class="svg-diagram-box">
+        <svg viewBox="0 0 920 260" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="PHP 共用函式庫請求生命週期流程圖">
+          <defs>
+            <marker id="arr-common" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+            </marker>
+            <marker id="arr-common-err" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626"/>
+            </marker>
+          </defs>
+          <!-- 主鏈節點 -->
+          <rect x="16" y="46" width="112" height="58" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.6"/>
+          <text x="72" y="71" text-anchor="middle" font-size="13" font-weight="700" fill="#1e3a8a">Client 請求</text>
+          <text x="72" y="90" text-anchor="middle" font-size="11" fill="#475569">HTTP / JSON</text>
+
+          <rect x="158" y="46" width="124" height="58" rx="8" fill="#f8fafc" stroke="#475569" stroke-width="1.5"/>
+          <text x="220" y="71" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">.htaccess</text>
+          <text x="220" y="90" text-anchor="middle" font-size="11" fill="#475569">重寫 /api/* 與標頭</text>
+
+          <rect x="312" y="46" width="128" height="58" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.6"/>
+          <text x="376" y="71" text-anchor="middle" font-size="13" font-weight="700" fill="#1e3a8a">src/auth.php</text>
+          <text x="376" y="90" text-anchor="middle" font-size="11" fill="#475569">Token / 角色守衛</text>
+
+          <rect x="470" y="46" width="124" height="58" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.6"/>
+          <text x="532" y="71" text-anchor="middle" font-size="13" font-weight="700" fill="#1e3a8a">src/db.php</text>
+          <text x="532" y="90" text-anchor="middle" font-size="11" fill="#475569">get_pdo / call_sp*</text>
+
+          <rect x="624" y="46" width="118" height="58" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="1.6"/>
+          <text x="683" y="71" text-anchor="middle" font-size="13" font-weight="700" fill="#065f46">MySQL 8.4</text>
+          <text x="683" y="90" text-anchor="middle" font-size="11" fill="#047857">SP / Trigger</text>
+
+          <rect x="772" y="46" width="132" height="58" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="1.6"/>
+          <text x="838" y="71" text-anchor="middle" font-size="13" font-weight="700" fill="#065f46">src/response.php</text>
+          <text x="838" y="90" text-anchor="middle" font-size="11" fill="#047857">format_* / JSON</text>
+
+          <!-- 主鏈箭頭 -->
+          <line x1="128" y1="75" x2="156" y2="75" stroke="#475569" stroke-width="1.6" marker-end="url(#arr-common)"/>
+          <line x1="282" y1="75" x2="310" y2="75" stroke="#475569" stroke-width="1.6" marker-end="url(#arr-common)"/>
+          <line x1="440" y1="75" x2="468" y2="75" stroke="#475569" stroke-width="1.6" marker-end="url(#arr-common)"/>
+          <line x1="594" y1="75" x2="622" y2="75" stroke="#475569" stroke-width="1.6" marker-end="url(#arr-common)"/>
+          <line x1="742" y1="75" x2="770" y2="75" stroke="#475569" stroke-width="1.6" marker-end="url(#arr-common)"/>
+
+          <!-- 錯誤分支 -->
+          <rect x="304" y="164" width="144" height="52" rx="8" fill="#fef2f2" stroke="#dc2626" stroke-width="1.5"/>
+          <text x="376" y="186" text-anchor="middle" font-size="12" font-weight="700" fill="#991b1b">未登入 / 權限不足</text>
+          <text x="376" y="204" text-anchor="middle" font-size="11" fill="#b91c1c">json_error(401 / 403)</text>
+
+          <rect x="598" y="164" width="170" height="52" rx="8" fill="#fef2f2" stroke="#dc2626" stroke-width="1.5"/>
+          <text x="683" y="186" text-anchor="middle" font-size="12" font-weight="700" fill="#991b1b">PDOException / 45000</text>
+          <text x="683" y="204" text-anchor="middle" font-size="11" fill="#b91c1c">handle_pdo_exception()</text>
+
+          <line x1="376" y1="104" x2="376" y2="162" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arr-common-err)"/>
+          <text x="384" y="138" font-size="11" fill="#b91c1c">驗證失敗</text>
+
+          <line x1="683" y1="104" x2="683" y2="162" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arr-common-err)"/>
+          <text x="691" y="138" font-size="11" fill="#b91c1c">SIGNAL / 錯誤</text>
+
+          <path d="M 768 190 L 838 190 L 838 106" fill="none" stroke="#dc2626" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#arr-common-err)"/>
+          <text x="802" y="210" text-anchor="middle" font-size="10.5" fill="#b91c1c">403/404/409/422/500</text>
+        </svg>
+        <div class="svg-caption">圖：PHP 共用函式庫請求生命週期（Client → .htaccess → auth.php → db.php → MySQL → response.php，含 401/403 與 SQLSTATE 45000 錯誤轉譯分支）</div>
+      </div>
       <h3>核心技術</h3>
       <div class="pills">
   <a class="pill" href="../tech.html#pdo-prepared">PDO 預處理語句</a>

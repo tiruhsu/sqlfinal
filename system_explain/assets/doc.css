@@ -426,6 +426,35 @@ pre.code code,
   color: var(--err-text);
 }
 
+/* SVG 流程圖容器 */
+.svg-diagram-box {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 16px 18px 12px;
+  margin: 14px 0 18px;
+  overflow-x: auto;
+  box-shadow: var(--shadow);
+}
+
+.svg-diagram-box svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: 960px;
+  margin: 0 auto;
+  font-family: var(--font-sans);
+}
+
+.svg-diagram-box .svg-caption {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border);
+  font-size: 0.82rem;
+  color: var(--text-subtle);
+  text-align: center;
+}
+
 /* 響應式 */
 @media (max-width: 720px) {
   .container {

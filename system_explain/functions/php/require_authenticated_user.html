@@ -20,7 +20,7 @@
 
     <section class="section">
       <h2>呼叫鏈與技術標籤</h2>
-      <div class="call-chain"><span>各受保護 API 路由</span> <span class="arrow">→</span> <span>require_authenticated_user($pdo)</span> <span class="arrow">→</span> <span>get_bearer_token() + hash(&#x27;sha256&#x27;)</span> <span class="arrow">→</span> <span>sp_resolve_auth_token() / sp_get_user_profile()</span> <span class="arrow">→</span> <span>format_user_row()</span></div>
+      <div class="call-chain"><span>受保護 API 路由</span> <span class="arrow">→</span> <span>require_authenticated_user($pdo)</span> <span class="arrow">→</span> <span>sp_resolve_auth_token / sp_get_user_profile</span> <span class="arrow">→</span> <span>format_user_row()</span></div>
       <h3>相關關鍵技術</h3>
       <div class="pills">
   <a class="pill" href="../../tech.html#sha256-token">SHA-256 Token 雜湊</a>
@@ -30,85 +30,204 @@
     </section>
 
     <section class="section">
-      <h2>執行流程</h2>
-      <div class="flow-strip">
-  <div class="flow-step"><span class="step-num">Step 1</span><span class="step-title">優先驗證 Bearer Token</span><span class="step-desc">取得 Token 後計算 SHA-256 雜湊，呼叫 sp_resolve_auth_token(?) 查驗有效性與期限。</span></div>
-  <div class="flow-step"><span class="step-num">Step 2</span><span class="step-title">檢查測試模式降級</span><span class="step-desc">若未帶 Token 且 ALLOW_X_USER_ID=1，檢查 HTTP_X_USER_ID 是否為正整數並呼叫 sp_get_user_profile(?)。</span></div>
-  <div class="flow-step"><span class="step-num">Step 3</span><span class="step-title">格式化使用者物件</span><span class="step-desc">透過 format_user_row($rows[0]) 回傳含角色布林旗標的使用者陣列。</span></div>
-  <div class="flow-step"><span class="step-num">Step 4</span><span class="step-title">未登入拒絕</span><span class="step-desc">兩種管道皆不成立時呼叫 json_error(&#x27;請先登入&#x27;, 401) 終止請求。</span></div>
+      <h2>分支決策流程圖</h2>
+      <div class="svg-diagram-box">
+  <svg viewBox="0 0 920 270" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="require_authenticated_user() 身分驗證決策流程圖">
+    <defs>
+      <marker id="arr-reqauth" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+      </marker>
+      <marker id="arr-reqauth-err" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626"/>
+      </marker>
+      <marker id="arr-reqauth-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669"/>
+      </marker>
+    </defs>
+    <!-- Start -->
+    <rect x="14" y="42" width="118" height="58" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.6"/>
+    <text x="73" y="66" text-anchor="middle" font-size="12" font-weight="700" fill="#1e3a8a">呼叫驗證守衛</text>
+    <text x="73" y="85" text-anchor="middle" font-size="10.5" fill="#475569">傳入 $pdo</text>
+
+    <!-- Step 1 -->
+    <rect x="156" y="42" width="128" height="58" rx="8" fill="#f8fafc" stroke="#475569" stroke-width="1.5"/>
+    <text x="220" y="66" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">get_bearer_token()</text>
+    <text x="220" y="85" text-anchor="middle" font-size="10.5" fill="#475569">檢查 Bearer 標頭</text>
+
+    <!-- Decision 1 -->
+    <polygon points="370,30 436,71 370,112 304,71" fill="#fffbeb" stroke="#d97706" stroke-width="1.6"/>
+    <text x="370" y="67" text-anchor="middle" font-size="11.5" font-weight="700" fill="#92400e">有 Bearer Token?</text>
+    <text x="370" y="83" text-anchor="middle" font-size="10" fill="#92400e">token !== null</text>
+
+    <!-- Error 1 -->
+    <rect x="292" y="182" width="156" height="56" rx="8" fill="#fef2f2" stroke="#dc2626" stroke-width="1.5"/>
+    <text x="370" y="205" text-anchor="middle" font-size="11.5" font-weight="700" fill="#991b1b">檢查 ALLOW_X_USER_ID</text>
+    <text x="370" y="223" text-anchor="middle" font-size="10.5" fill="#b91c1c">測試模式 X-User-Id</text>
+
+    <!-- Step 2 -->
+    <rect x="470" y="42" width="134" height="58" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+    <text x="537" y="66" text-anchor="middle" font-size="12" font-weight="700" fill="#1e3a8a">SHA-256 雜湊</text>
+    <text x="537" y="85" text-anchor="middle" font-size="10.5" fill="#475569">CALL sp_resolve_auth_token</text>
+
+    <!-- Decision 2 -->
+    <polygon points="690,30 756,71 690,112 624,71" fill="#fffbeb" stroke="#d97706" stroke-width="1.6"/>
+    <text x="690" y="67" text-anchor="middle" font-size="11.5" font-weight="700" fill="#92400e">身分有效且啟用?</text>
+    <text x="690" y="83" text-anchor="middle" font-size="10" fill="#92400e">未過期 / 格式合法</text>
+
+    <!-- Error 2 -->
+    <rect x="612" y="182" width="156" height="56" rx="8" fill="#fef2f2" stroke="#dc2626" stroke-width="1.5"/>
+    <text x="690" y="205" text-anchor="middle" font-size="11.5" font-weight="700" fill="#991b1b">json_error 401</text>
+    <text x="690" y="223" text-anchor="middle" font-size="10.5" fill="#b91c1c">請先登入 / 格式無效</text>
+
+    <!-- Happy Path -->
+    <rect x="786" y="42" width="120" height="58" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="1.6"/>
+    <text x="846" y="66" text-anchor="middle" font-size="12" font-weight="700" fill="#065f46">回傳 $user 陣列</text>
+    <text x="846" y="85" text-anchor="middle" font-size="10.5" fill="#047857">format_user_row()</text>
+
+    <!-- Arrows -->
+    <line x1="132" y1="71" x2="154" y2="71" stroke="#475569" stroke-width="1.5" marker-end="url(#arr-reqauth)"/>
+    <line x1="284" y1="71" x2="302" y2="71" stroke="#475569" stroke-width="1.5" marker-end="url(#arr-reqauth)"/>
+    <line x1="436" y1="71" x2="468" y2="71" stroke="#059669" stroke-width="1.5" marker-end="url(#arr-reqauth-ok)"/>
+    <text x="452" y="62" text-anchor="middle" font-size="10" fill="#047857">是（Token 驗證）</text>
+    <line x1="370" y1="112" x2="370" y2="180" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arr-reqauth-err)"/>
+    <text x="378" y="150" font-size="10.5" fill="#b91c1c">否（走備援檢查）</text>
+
+    <line x1="604" y1="71" x2="622" y2="71" stroke="#475569" stroke-width="1.5" marker-end="url(#arr-reqauth)"/>
+    <line x1="756" y1="71" x2="784" y2="71" stroke="#059669" stroke-width="1.5" marker-end="url(#arr-reqauth-ok)"/>
+    <text x="770" y="62" text-anchor="middle" font-size="10" fill="#047857">是（驗證通過）</text>
+    <line x1="690" y1="112" x2="690" y2="180" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arr-reqauth-err)"/>
+    <text x="698" y="150" font-size="10.5" fill="#b91c1c">否（無效/停用）</text>
+  </svg>
+  <div class="svg-caption">圖：require_authenticated_user() 優先驗證 Bearer Token，次之檢查測試用 X-User-Id，未通過則回傳 401</div>
 </div>
     </section>
 
     <section class="section">
-      <h2>輸入參數</h2>
+      <h2>輸入參數規格</h2>
       <table>
   <thead>
     <tr>
-      <th>參數 / 來源</th>
-      <th>型別 / 格式</th>
-      <th>說明</th>
+      <th>參數名稱</th>
+      <th>方向／來源</th>
+      <th>型別</th>
+      <th>必填與驗證規則</th>
+      <th>完整中文說明</th>
+      <th>範例值</th>
     </tr>
   </thead>
   <tbody>
     <tr>
       <td><code>$pdo</code></td>
+      <td>函式參數（IN）</td>
       <td><code>PDO</code></td>
-      <td>資料庫連線。</td>
+      <td>必填；有效資料庫連線</td>
+      <td>用於呼叫 <code>sp_resolve_auth_token</code> 或 <code>sp_get_user_profile</code>。</td>
+      <td><code>get_pdo()</code></td>
     </tr>
     <tr>
       <td><code>Authorization</code></td>
       <td>HTTP Header</td>
-      <td>主要驗證憑證（Bearer Token）。</td>
+      <td>string</td>
+      <td>正式環境必填；<code>Bearer &lt;64-hex&gt;</code></td>
+      <td>登入後取得之明文 Token，函式內以 SHA-256 雜湊後送資料庫比對。</td>
+      <td><code>Bearer 4e8b...91a2</code></td>
+    </tr>
+    <tr>
+      <td><code>ALLOW_X_USER_ID</code></td>
+      <td>環境變數（env）</td>
+      <td>string</td>
+      <td>選填；僅等於 <code>'1'</code> 時啟用測試後門</td>
+      <td>開發與自動化測試開關，正式環境應設為 <code>0</code> 或移除。</td>
+      <td><code>'1'</code></td>
     </tr>
     <tr>
       <td><code>X-User-Id</code></td>
-      <td>HTTP Header（選用）</td>
-      <td>僅在環境變數 <code>ALLOW_X_USER_ID=1</code> 時啟用，供自動化測試模擬身分。</td>
+      <td>HTTP Header</td>
+      <td>string（正整數）</td>
+      <td>測試模式選填；<code>ctype_digit</code> 且 <code>&gt; 0</code></td>
+      <td>在 <code>ALLOW_X_USER_ID=1</code> 且無 Bearer Token 時指定模擬使用者編號。</td>
+      <td><code>'1001'</code></td>
     </tr>
   </tbody>
 </table>
     </section>
 
     <section class="section">
-      <h2>輸出結果</h2>
+      <h2>輸出結果與副作用</h2>
+      <h3>回傳欄位拆解</h3>
       <table>
   <thead>
     <tr>
-      <th>輸出項目</th>
-      <th>型別 / 狀態碼</th>
+      <th>欄位／輸出項目</th>
+      <th>型別</th>
+      <th>可能值／格式</th>
       <th>說明</th>
     </tr>
   </thead>
   <tbody>
     <tr>
-      <td>回傳值</td>
-      <td><code>array&lt;string, mixed&gt;</code></td>
-      <td>經 <code>format_user_row()</code> 格式化之使用者與角色資料（含 <code>is_custodian</code>、<code>is_manager</code>、<code>is_handler</code>）。</td>
+      <td><code>user_id</code></td>
+      <td><code>int</code></td>
+      <td>正整數</td>
+      <td>使用者主鍵編號。</td>
+    </tr>
+    <tr>
+      <td><code>account</code> / <code>name</code></td>
+      <td><code>string</code></td>
+      <td>非空字串</td>
+      <td>使用者登入帳號與顯示姓名。</td>
+    </tr>
+    <tr>
+      <td><code>is_custodian</code> / <code>is_manager</code> / <code>is_handler</code></td>
+      <td><code>bool</code></td>
+      <td><code>true</code> / <code>false</code></td>
+      <td>三大角色布林旗標，供 <code>require_role()</code> 權限判定使用。</td>
+    </tr>
+    <tr>
+      <td><code>unit_id</code> / <code>unit_name</code></td>
+      <td><code>int</code> / <code>string</code></td>
+      <td>所屬單位資訊</td>
+      <td>使用者隸屬之系所或行政單位。</td>
     </tr>
   </tbody>
 </table>
-    </section>
-
-    <section class="section">
-      <h2>錯誤處理與狀態碼</h2>
+      <h3>具體回傳範例</h3>
+      <pre class="code"><code>{
+  &quot;user_id&quot;: 1001,
+  &quot;name&quot;: &quot;王小明&quot;,
+  &quot;job_title&quot;: &quot;教授&quot;,
+  &quot;phone&quot;: &quot;07-5919000&quot;,
+  &quot;email&quot;: &quot;ming@nuk.edu.tw&quot;,
+  &quot;account&quot;: &quot;cust01&quot;,
+  &quot;unit_id&quot;: 2,
+  &quot;unit_name&quot;: &quot;資訊工程學系&quot;,
+  &quot;is_active&quot;: true,
+  &quot;is_custodian&quot;: true,
+  &quot;person_type&quot;: &quot;教師&quot;,
+  &quot;is_manager&quot;: false,
+  &quot;manager_office_ext&quot;: null,
+  &quot;is_handler&quot;: false,
+  &quot;handler_office_ext&quot;: null
+}</code></pre>
+      <h3>資料庫與 HTTP 副作用</h3>
       <table>
   <thead>
     <tr>
-      <th>錯誤 / 狀態碼</th>
-      <th>觸發條件</th>
-      <th>處理方式</th>
+      <th>對象（DB / HTTP / 記憶體）</th>
+      <th>操作類型</th>
+      <th>具體影響與狀態碼</th>
     </tr>
   </thead>
   <tbody>
     <tr>
-      <td><code>401 Unauthorized</code></td>
-      <td>未帶憑證或 X-User-Id 格式無效</td>
-      <td>直接輸出 JSON 錯誤並結束程式。</td>
+      <td>MySQL 查詢</td>
+      <td>呼叫 <code>sp_resolve_auth_token(?)</code> 或 <code>sp_get_user_profile(?)</code></td>
+      <td>查詢有效 Token 與使用者角色；若 Token 過期或帳號停用，SP 會拋出 SQLSTATE 45000（轉為 401/403）。</td>
     </tr>
     <tr>
-      <td><code>401 / 403</code></td>
-      <td>Token 無效、過期或帳號停用</td>
-      <td>由 <code>sp_resolve_auth_token</code> 拋出 SQLSTATE 45000，再由 <code>handle_pdo_exception()</code> 轉譯。</td>
+      <td>HTTP 回應（失敗時）</td>
+      <td>呼叫 <code>json_error(..., 401)</code></td>
+      <td>直接輸出 <code>{"detail": "請先登入"}</code> 並以 <code>exit</code> 終止請求。</td>
     </tr>
   </tbody>
 </table>
@@ -138,7 +257,7 @@
 }
 </code></pre>
       <h3>設計重點</h3>
-      <p>資料庫僅儲存 Token 的 SHA-256 雜湊值，即使資料表外洩也無法反推有效登入憑證。</p>
+      <p>資料庫僅儲存 Token 的 SHA-256 雜湊值而非明文，即使資料表外洩也無法反推有效 Bearer Token。</p>
     </section>
 
     <nav class="prev-next" aria-label="頁面導覽">  <a class="prev" href="./get_bearer_token.html"><span class="dir">← 上一篇</span><span class="title">get_bearer_token()</span></a>  <a class="next" href="./require_role.html"><span class="dir">下一篇 →</span><span class="title">require_role()</span></a></nav>

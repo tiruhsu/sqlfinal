@@ -20,89 +20,184 @@
 
     <section class="section">
       <h2>呼叫鏈與技術標籤</h2>
-      <div class="call-chain"><span>GET /api/inspection/results</span> <span class="arrow">→</span> <span>call_sp_all($pdo, &#x27;CALL sp_get_audit_results(?)&#x27;, [$uid])</span> <span class="arrow">→</span> <span>do...while(nextRowset())</span> <span class="arrow">→</span> <span>closeCursor()</span></div>
+      <div class="call-chain"><span>GET /api/inspection/results</span> <span class="arrow">→</span> <span>call_sp_all($pdo, &#x27;CALL sp_get_audit_results(?)&#x27;, [$uid])</span> <span class="arrow">→</span> <span>do...while nextRowset()</span> <span class="arrow">→</span> <span>回傳二維結果集陣列</span></div>
       <h3>相關關鍵技術</h3>
       <div class="pills">
-  <a class="pill" href="../../tech.html#pdo-prepared">PDO 預處理語句</a>
   <a class="pill" href="../../tech.html#multi-rowset">多結果集處理</a>
+  <a class="pill" href="../../tech.html#pdo-prepared">PDO 預處理語句</a>
 </div>
     </section>
 
     <section class="section">
-      <h2>執行流程</h2>
-      <div class="flow-strip">
-  <div class="flow-step"><span class="step-num">Step 1</span><span class="step-title">預處理與執行</span><span class="step-desc">呼叫 $pdo-&gt;prepare($sql) 並帶入 $params 執行。</span></div>
-  <div class="flow-step"><span class="step-num">Step 2</span><span class="step-title">迴圈讀取結果集</span><span class="step-desc">以 do-while 搭配 $stmt-&gt;nextRowset() 逐一走訪每個結果集。</span></div>
-  <div class="flow-step"><span class="step-num">Step 3</span><span class="step-title">過濾有效結果集</span><span class="step-desc">僅在 columnCount() &gt; 0 時將 fetchAll() 結果推入 $sets。</span></div>
-  <div class="flow-step"><span class="step-num">Step 4</span><span class="step-title">關閉游標回傳</span><span class="step-desc">呼叫 closeCursor() 後回傳三維陣列 $sets。</span></div>
+      <h2>分支決策流程圖</h2>
+      <div class="svg-diagram-box">
+  <svg viewBox="0 0 920 270" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="call_sp_all() 多結果集收集流程圖">
+    <defs>
+      <marker id="arr-callspall" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+      </marker>
+      <marker id="arr-callspall-err" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626"/>
+      </marker>
+      <marker id="arr-callspall-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669"/>
+      </marker>
+    </defs>
+    <!-- Start -->
+    <rect x="14" y="42" width="118" height="58" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.6"/>
+    <text x="73" y="66" text-anchor="middle" font-size="12" font-weight="700" fill="#1e3a8a">呼叫 call_sp_all()</text>
+    <text x="73" y="85" text-anchor="middle" font-size="10.5" fill="#475569">傳入多結果集 SP</text>
+
+    <!-- Step 1 -->
+    <rect x="156" y="42" width="128" height="58" rx="8" fill="#f8fafc" stroke="#475569" stroke-width="1.5"/>
+    <text x="220" y="66" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">prepare &amp; execute</text>
+    <text x="220" y="85" text-anchor="middle" font-size="10.5" fill="#475569">執行 Stored Procedure</text>
+
+    <!-- Decision 1 -->
+    <polygon points="370,30 436,71 370,112 304,71" fill="#fffbeb" stroke="#d97706" stroke-width="1.6"/>
+    <text x="370" y="67" text-anchor="middle" font-size="11.5" font-weight="700" fill="#92400e">execute() 成功?</text>
+    <text x="370" y="83" text-anchor="middle" font-size="10" fill="#92400e">無 SQL 例外</text>
+
+    <!-- Error 1 -->
+    <rect x="292" y="182" width="156" height="56" rx="8" fill="#fef2f2" stroke="#dc2626" stroke-width="1.5"/>
+    <text x="370" y="205" text-anchor="middle" font-size="11.5" font-weight="700" fill="#991b1b">拋出 PDOException</text>
+    <text x="370" y="223" text-anchor="middle" font-size="10.5" fill="#b91c1c">交由例外轉譯處理</text>
+
+    <!-- Step 2 -->
+    <rect x="470" y="42" width="134" height="58" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+    <text x="537" y="66" text-anchor="middle" font-size="12" font-weight="700" fill="#1e3a8a">columnCount() &gt; 0?</text>
+    <text x="537" y="85" text-anchor="middle" font-size="10.5" fill="#475569">fetchAll() 加入 $sets</text>
+
+    <!-- Decision 2 -->
+    <polygon points="690,30 756,71 690,112 624,71" fill="#fffbeb" stroke="#d97706" stroke-width="1.6"/>
+    <text x="690" y="67" text-anchor="middle" font-size="11.5" font-weight="700" fill="#92400e">nextRowset() 還有?</text>
+    <text x="690" y="83" text-anchor="middle" font-size="10" fill="#92400e">移動至下一個結果集</text>
+
+    <!-- Error 2 -->
+    <rect x="612" y="182" width="156" height="56" rx="8" fill="#fef2f2" stroke="#dc2626" stroke-width="1.5"/>
+    <text x="690" y="205" text-anchor="middle" font-size="11.5" font-weight="700" fill="#991b1b">closeCursor()</text>
+    <text x="690" y="223" text-anchor="middle" font-size="10.5" fill="#b91c1c">關閉游標釋放緩衝</text>
+
+    <!-- Happy Path -->
+    <rect x="786" y="42" width="120" height="58" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="1.6"/>
+    <text x="846" y="66" text-anchor="middle" font-size="12" font-weight="700" fill="#065f46">回傳 $sets 陣列</text>
+    <text x="846" y="85" text-anchor="middle" font-size="10.5" fill="#047857">[$set0, $set1, ...]</text>
+
+    <!-- Arrows -->
+    <line x1="132" y1="71" x2="154" y2="71" stroke="#475569" stroke-width="1.5" marker-end="url(#arr-callspall)"/>
+    <line x1="284" y1="71" x2="302" y2="71" stroke="#475569" stroke-width="1.5" marker-end="url(#arr-callspall)"/>
+    <line x1="436" y1="71" x2="468" y2="71" stroke="#059669" stroke-width="1.5" marker-end="url(#arr-callspall-ok)"/>
+    <text x="452" y="62" text-anchor="middle" font-size="10" fill="#047857">成功</text>
+    <line x1="370" y1="112" x2="370" y2="180" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arr-callspall-err)"/>
+    <text x="378" y="150" font-size="10.5" fill="#b91c1c">失敗</text>
+
+    <line x1="604" y1="71" x2="622" y2="71" stroke="#475569" stroke-width="1.5" marker-end="url(#arr-callspall)"/>
+    <line x1="756" y1="71" x2="784" y2="71" stroke="#059669" stroke-width="1.5" marker-end="url(#arr-callspall-ok)"/>
+    <text x="770" y="62" text-anchor="middle" font-size="10" fill="#047857">收集完成</text>
+    <line x1="690" y1="112" x2="690" y2="180" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arr-callspall-err)"/>
+    <text x="698" y="150" font-size="10.5" fill="#b91c1c">無更多結果集</text>
+  </svg>
+  <div class="svg-caption">圖：call_sp_all() 透過 do-while 迭代所有結果集並收集非空資料表之流程</div>
 </div>
     </section>
 
     <section class="section">
-      <h2>輸入參數</h2>
+      <h2>輸入參數規格</h2>
       <table>
   <thead>
     <tr>
-      <th>參數 / 來源</th>
-      <th>型別 / 格式</th>
-      <th>說明</th>
+      <th>參數名稱</th>
+      <th>方向／來源</th>
+      <th>型別</th>
+      <th>必填與驗證規則</th>
+      <th>完整中文說明</th>
+      <th>範例值</th>
     </tr>
   </thead>
   <tbody>
     <tr>
       <td><code>$pdo</code></td>
+      <td>函式參數（IN）</td>
       <td><code>PDO</code></td>
-      <td>資料庫 PDO 連線。</td>
+      <td>必填；有效 MySQL PDO 連線</td>
+      <td>由 <code>get_pdo()</code> 取得的資料庫連線實例。</td>
+      <td><code>get_pdo()</code></td>
     </tr>
     <tr>
       <td><code>$sql</code></td>
+      <td>函式參數（IN）</td>
       <td><code>string</code></td>
-      <td>多結果集 Stored Procedure 呼叫語法。</td>
+      <td>必填；回傳多結果集之 <code>CALL</code> SQL</td>
+      <td>一次執行多個 <code>SELECT</code> 的 Stored Procedure 語句。</td>
+      <td><code>'CALL sp_get_audit_results(?)'</code></td>
     </tr>
     <tr>
       <td><code>$params</code></td>
+      <td>函式參數（IN）</td>
       <td><code>array&lt;int, mixed&gt;</code></td>
-      <td>位置參數陣列。</td>
+      <td>選填；預設 <code>[]</code></td>
+      <td>綁定至 SP 問號佔位符的參數陣列。</td>
+      <td><code>[1002]</code></td>
     </tr>
   </tbody>
 </table>
     </section>
 
     <section class="section">
-      <h2>輸出結果</h2>
+      <h2>輸出結果與副作用</h2>
+      <h3>回傳欄位拆解</h3>
       <table>
   <thead>
     <tr>
-      <th>輸出項目</th>
-      <th>型別 / 狀態碼</th>
+      <th>欄位／輸出項目</th>
+      <th>型別</th>
+      <th>可能值／格式</th>
       <th>說明</th>
     </tr>
   </thead>
   <tbody>
     <tr>
-      <td>回傳值</td>
-      <td><code>array&lt;int, array&lt;int, array&lt;string, mixed&gt;&gt;&gt;</code></td>
-      <td>以結果集順序索引的陣列，例如 <code>$sets[0]</code> 為抽查紀錄、<code>$sets[1]</code> 為缺失清單。</td>
+      <td><code>$sets[0]</code></td>
+      <td><code>array&lt;int, array&gt;</code></td>
+      <td>第一個結果集資料列</td>
+      <td>例如 <code>sp_get_audit_results</code> 回傳的抽查紀錄（audits）清單。</td>
+    </tr>
+    <tr>
+      <td><code>$sets[1]</code></td>
+      <td><code>array&lt;int, array&gt;</code></td>
+      <td>第二個結果集資料列</td>
+      <td>例如 <code>sp_get_audit_results</code> 回傳的缺失紀錄（defects）清單。</td>
     </tr>
   </tbody>
 </table>
-    </section>
-
-    <section class="section">
-      <h2>錯誤處理與狀態碼</h2>
+      <h3>具體回傳範例</h3>
+      <pre class="code"><code>[
+  [
+    { &quot;audit_id&quot;: 12, &quot;property_id&quot;: &quot;EQ-2024-001&quot;, &quot;audit_status&quot;: &quot;已抽查&quot; }
+  ],
+  [
+    { &quot;audit_id&quot;: 12, &quot;defect_seq&quot;: 1, &quot;defect_type&quot;: &quot;標籤脫落&quot;, &quot;overdue_days&quot;: 0 }
+  ]
+]</code></pre>
+      <h3>資料庫與 HTTP 副作用</h3>
       <table>
   <thead>
     <tr>
-      <th>錯誤 / 狀態碼</th>
-      <th>觸發條件</th>
-      <th>處理方式</th>
+      <th>對象（DB / HTTP / 記憶體）</th>
+      <th>操作類型</th>
+      <th>具體影響與狀態碼</th>
     </tr>
   </thead>
   <tbody>
     <tr>
-      <td><code>PDOException</code></td>
-      <td>SQLSTATE 45000 / 資料庫錯誤</td>
-      <td>向上拋出交由 <code>handle_pdo_exception()</code> 統一回應。</td>
+      <td>MySQL Stored Procedure</td>
+      <td>單次往返讀取多組資料</td>
+      <td>減少網路來回次數，確保主表與明細表在同一資料庫快照語意下取得。</td>
+    </tr>
+    <tr>
+      <td>PDO Statement 游標</td>
+      <td><code>closeCursor()</code></td>
+      <td>完整遍歷所有結果集後關閉游標，確保連線可安全供後續查詢使用。</td>
     </tr>
   </tbody>
 </table>
@@ -125,7 +220,7 @@
     return $sets;
 }</code></pre>
       <h3>設計重點</h3>
-      <p>主要用於 <code>sp_get_audit_results</code>，單次資料庫往返即可同時取回抽查主表與缺失明細兩個結果集，減少網路延遲並確保資料快照一致。</p>
+      <p>以 <code>$stmt-&gt;columnCount() &gt; 0</code> 過濾掉 MySQL 尾端的空 OK 結果集，使 <code>$sets</code> 索引與 SP 內的 <code>SELECT</code> 順序精確對應。</p>
     </section>
 
     <nav class="prev-next" aria-label="頁面導覽">  <a class="prev" href="./call_sp.html"><span class="dir">← 上一篇</span><span class="title">call_sp()</span></a>  <a class="next" href="./call_sp_out.html"><span class="dir">下一篇 →</span><span class="title">call_sp_out()</span></a></nav>

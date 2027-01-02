@@ -23,7 +23,62 @@
 
         <div class="section">
             <h2>執行流程</h2>
-            <div class="flow-strip"><div class="flow-step">UPDATE SCRAP_APPLICATION</div><div class="flow-step">禁止變更已審核結果</div><div class="flow-step">驗證審核人與審核日期</div><div class="flow-step">驗證核准通知與完成報廢前置條件</div></div>
+            <div class="flow-strip"><div class="flow-step">UPDATE SCRAP_APPLICATION
+<div style="overflow-x:auto;margin:12px 0;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px;">
+<svg viewBox="0 0 780 542" width="780" height="542" xmlns="http://www.w3.org/2000/svg" style="max-width:100%;height:auto;display:block;margin:0 auto;font-family:'Segoe UI','Noto Sans TC','Microsoft JhengHei',sans-serif;">
+  <defs>
+    <marker id="arr-trg_scrap_bu" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/></marker>
+    <marker id="arr-err-trg_scrap_bu" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626"/></marker>
+  </defs>
+  <rect x="95" y="26" width="270" height="48" rx="24" fill="#eff6ff" stroke="#1d4ed8" stroke-width="2"/>
+  <text x="230" y="46" text-anchor="middle" font-size="13" font-weight="700" fill="#1e3a8a">BEFORE UPDATE</text>
+  <text x="230" y="63" text-anchor="middle" font-size="10.5" fill="#475569">目標資料表：SCRAP_APPLICATION</text>
+  <line x1="230" y1="74" x2="230" y2="104" stroke="#475569" stroke-width="1.8" marker-end="url(#arr-trg_scrap_bu)"/>
+  <polygon points="230,104 368,134 230,164 92,134" fill="#fffbeb" stroke="#d97706" stroke-width="1.8"/>
+  <text x="230" y="131" text-anchor="middle" font-size="12" font-weight="700" fill="#92400e">觸發器規則驗證</text>
+  <text x="230" y="147" text-anchor="middle" font-size="10" fill="#78350f">檢核 NEW / OLD 欄位</text>
+  <line x1="368" y1="134" x2="481" y2="134" stroke="#dc2626" stroke-width="1.8" marker-end="url(#arr-err-trg_scrap_bu)"/>
+  <text x="426" y="128" text-anchor="middle" font-size="10" font-weight="600" fill="#991b1b">不通過</text>
+  <rect x="485" y="112" width="275" height="44" rx="6" fill="#fef2f2" stroke="#dc2626" stroke-width="1.5"/>
+  <text x="622" y="130" text-anchor="middle" font-size="11" font-weight="700" fill="#991b1b">SIGNAL SQLSTATE '45000'</text>
+  <text x="622" y="146" text-anchor="middle" font-size="10" fill="#b91c1c">已審核的申請不可更改審核結果</text>
+  <line x1="230" y1="164" x2="230" y2="188" stroke="#475569" stroke-width="1.8" marker-end="url(#arr-trg_scrap_bu)"/>
+  <text x="246" y="179" text-anchor="start" font-size="10" font-weight="600" fill="#065f46">通過</text>
+  <polygon points="230,188 368,218 230,248 92,218" fill="#fffbeb" stroke="#d97706" stroke-width="1.8"/>
+  <text x="230" y="215" text-anchor="middle" font-size="12" font-weight="700" fill="#92400e">觸發器規則驗證</text>
+  <text x="230" y="231" text-anchor="middle" font-size="10" fill="#78350f">檢核 NEW / OLD 欄位</text>
+  <line x1="368" y1="218" x2="481" y2="218" stroke="#dc2626" stroke-width="1.8" marker-end="url(#arr-err-trg_scrap_bu)"/>
+  <text x="426" y="212" text-anchor="middle" font-size="10" font-weight="600" fill="#991b1b">不通過</text>
+  <rect x="485" y="196" width="275" height="44" rx="6" fill="#fef2f2" stroke="#dc2626" stroke-width="1.5"/>
+  <text x="622" y="214" text-anchor="middle" font-size="11" font-weight="700" fill="#991b1b">SIGNAL SQLSTATE '45000'</text>
+  <text x="622" y="230" text-anchor="middle" font-size="10" fill="#b91c1c">審核時必須記錄審核人員與審核日期</text>
+  <line x1="230" y1="248" x2="230" y2="272" stroke="#475569" stroke-width="1.8" marker-end="url(#arr-trg_scrap_bu)"/>
+  <text x="246" y="263" text-anchor="start" font-size="10" font-weight="600" fill="#065f46">通過</text>
+  <polygon points="230,272 368,302 230,332 92,302" fill="#fffbeb" stroke="#d97706" stroke-width="1.8"/>
+  <text x="230" y="299" text-anchor="middle" font-size="12" font-weight="700" fill="#92400e">觸發器規則驗證</text>
+  <text x="230" y="315" text-anchor="middle" font-size="10" fill="#78350f">檢核 NEW / OLD 欄位</text>
+  <line x1="368" y1="302" x2="481" y2="302" stroke="#dc2626" stroke-width="1.8" marker-end="url(#arr-err-trg_scrap_bu)"/>
+  <text x="426" y="296" text-anchor="middle" font-size="10" font-weight="600" fill="#991b1b">不通過</text>
+  <rect x="485" y="280" width="275" height="44" rx="6" fill="#fef2f2" stroke="#dc2626" stroke-width="1.5"/>
+  <text x="622" y="298" text-anchor="middle" font-size="11" font-weight="700" fill="#991b1b">SIGNAL SQLSTATE '45000'</text>
+  <text x="622" y="314" text-anchor="middle" font-size="10" fill="#b91c1c">核可的申請才能寄核准通知</text>
+  <line x1="230" y1="332" x2="230" y2="356" stroke="#475569" stroke-width="1.8" marker-end="url(#arr-trg_scrap_bu)"/>
+  <text x="246" y="347" text-anchor="start" font-size="10" font-weight="600" fill="#065f46">通過</text>
+  <polygon points="230,356 368,386 230,416 92,386" fill="#fffbeb" stroke="#d97706" stroke-width="1.8"/>
+  <text x="230" y="383" text-anchor="middle" font-size="12" font-weight="700" fill="#92400e">觸發器規則驗證</text>
+  <text x="230" y="399" text-anchor="middle" font-size="10" fill="#78350f">檢核 NEW / OLD 欄位</text>
+  <line x1="368" y1="386" x2="481" y2="386" stroke="#dc2626" stroke-width="1.8" marker-end="url(#arr-err-trg_scrap_bu)"/>
+  <text x="426" y="380" text-anchor="middle" font-size="10" font-weight="600" fill="#991b1b">不通過</text>
+  <rect x="485" y="364" width="275" height="44" rx="6" fill="#fef2f2" stroke="#dc2626" stroke-width="1.5"/>
+  <text x="622" y="382" text-anchor="middle" font-size="11" font-weight="700" fill="#991b1b">SIGNAL SQLSTATE '45000'</text>
+  <text x="622" y="398" text-anchor="middle" font-size="10" fill="#b91c1c">須核可並寄出通知後，才能完成報廢</text>
+  <line x1="230" y1="416" x2="230" y2="444" stroke="#475569" stroke-width="1.8" marker-end="url(#arr-trg_scrap_bu)"/>
+  <text x="246" y="433" text-anchor="start" font-size="10" font-weight="600" fill="#065f46">通過</text>
+  <rect x="95" y="446" width="270" height="48" rx="24" fill="#ecfdf5" stroke="#059669" stroke-width="2"/>
+  <text x="230" y="466" text-anchor="middle" font-size="13" font-weight="700" fill="#065f46">放行 DML 操作</text>
+  <text x="230" y="483" text-anchor="middle" font-size="10.5" fill="#047857">寫入／更新生效</text>
+</svg>
+</div></div><div class="flow-step">禁止變更已審核結果</div><div class="flow-step">驗證審核人與審核日期</div><div class="flow-step">驗證核准通知與完成報廢前置條件</div></div>
         </div>
 
         <div class="section">
@@ -34,17 +89,35 @@
         <div class="section">
             <h2>輸入參數 / 觸發條件</h2>
             <table class="table">
-            <thead><tr><th>觸發時機</th><th>目標資料表</th><th>隱含列變數</th></tr></thead>
-            <tbody><tr><td><code>BEFORE UPDATE</code></td><td><code>SCRAP_APPLICATION</code></td><td><code>NEW</code> / <code>OLD</code></td></tr></tbody>
-        </table>
+<thead><tr><th>參數名稱</th><th>方向／來源</th><th>型別</th><th>必填與驗證規則</th><th>完整中文說明</th><th>範例值</th></tr></thead>
+<tbody>
+<tr><td><code>NEW.*</code></td><td>隱含列變數（BEFORE UPDATE）</td><td><code>ROW (SCRAP_APPLICATION)</code></td><td>由資料庫於 UPDATE 時自動提供</td><td>代表即將寫入或更新後的新資料列，用於檢核狀態、日期與必填欄位。</td><td><code>NEW.audit_status = '已抽查'</code></td></tr>
+<tr><td><code>OLD.*</code></td><td>隱含列變數（BEFORE UPDATE）</td><td><code>ROW (SCRAP_APPLICATION)</code></td><td>由資料庫於 UPDATE 時自動提供</td><td>代表更新前或刪除前的原始資料列，用於比對狀態單向推進與禁止異動規則。</td><td><code>OLD.audit_status = '已通知'</code></td></tr>
+</tbody>
+</table>
         </div>
 
         <div class="section">
             <h2>輸出與副作用</h2>
-            <table class="table">
-        <thead><tr><th>物件類型</th><th>輸出與資料庫副作用</th></tr></thead>
-        <tbody><tr><td>Trigger</td><td>確保報廢申請狀態機嚴格依序執行。</td></tr></tbody>
-    </table>
+            <h3>(a) 回傳欄位與輸出結構</h3>
+<table class="table">
+<thead><tr><th>欄位／參數名稱</th><th>型別／形式</th><th>說明</th></tr></thead>
+<tbody>
+<tr><td><code>（無結果集）</code></td><td>Trigger 執行結果</td><td>驗證通過時放行 <code>UPDATE ON SCRAP_APPLICATION</code>；違反規則時中斷並拋出 <code>SQLSTATE '45000'</code>。</td></tr>
+</tbody>
+</table>
+<h3>(b) 具體回傳／查詢結果範例</h3>
+<pre class="code">-- 觸發成功範例
+-- BEFORE UPDATE ON `SCRAP_APPLICATION` 驗證通過，DML 正常寫入
+-- 觸發失敗範例
+ERROR 1644 (45000): 已審核的申請不可更改審核結果</pre>
+<h3>(c) 資料庫資料表讀寫與副作用</h3>
+<table class="table">
+<thead><tr><th>資料表／檢視表</th><th>操作類型</th><th>說明</th></tr></thead>
+<tbody>
+<tr><td><code>ON</code></td><td>UPDATE（更新）</td><td>系統相關資料表／檢視表</td></tr>
+</tbody>
+</table>
         </div>
 
         <div class="section">

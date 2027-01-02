@@ -29,90 +29,182 @@
     </section>
 
     <section class="section">
-      <h2>執行流程</h2>
-      <div class="flow-strip">
-  <div class="flow-step"><span class="step-num">Step 1</span><span class="step-title">容器與網站根目錄</span><span class="step-desc">Dockerfile 以 php:8.3-apache 為基底，安裝 pdo_mysql、啟用 mod_rewrite，並將 DocumentRoot 指向 public/。</span></div>
-  <div class="flow-step"><span class="step-num">Step 2</span><span class="step-title">開放 .htaccess 覆寫</span><span class="step-desc">app-public.conf 設定 AllowOverride All 與 Options -Indexes +FollowSymLinks。</span></div>
-  <div class="flow-step"><span class="step-num">Step 3</span><span class="step-title">轉發 Authorization 標頭</span><span class="step-desc">RewriteCond %{HTTP:Authorization} . 將標頭寫入環境變數 HTTP_AUTHORIZATION。</span></div>
-  <div class="flow-step"><span class="step-num">Step 4</span><span class="step-title">分流 API 與靜態資源</span><span class="step-desc">符合 ^api(/.*)?$ 的路徑重寫至 index.php [QSA,L]，其餘直接由 Apache 提供靜態 HTML/CSS/JS。</span></div>
+      <h2>分支決策流程圖</h2>
+      <div class="svg-diagram-box">
+  <svg viewBox="0 0 920 270" xmlns="http://www.w3.org/2000/svg" role="img" aria-label=".htaccess 重寫與靜態資源分流流程圖">
+    <defs>
+      <marker id="arr-htaccess" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+      </marker>
+      <marker id="arr-htaccess-err" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626"/>
+      </marker>
+      <marker id="arr-htaccess-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669"/>
+      </marker>
+    </defs>
+    <!-- Start -->
+    <rect x="14" y="42" width="118" height="58" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.6"/>
+    <text x="73" y="66" text-anchor="middle" font-size="12" font-weight="700" fill="#1e3a8a">HTTP 請求進入</text>
+    <text x="73" y="85" text-anchor="middle" font-size="10.5" fill="#475569">Port 8000 → 80</text>
+
+    <!-- Step 1 -->
+    <rect x="156" y="42" width="128" height="58" rx="8" fill="#f8fafc" stroke="#475569" stroke-width="1.5"/>
+    <text x="220" y="66" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">檢查 Authorization</text>
+    <text x="220" y="85" text-anchor="middle" font-size="10.5" fill="#475569">RewriteCond 轉發</text>
+
+    <!-- Decision 1 -->
+    <polygon points="370,30 436,71 370,112 304,71" fill="#fffbeb" stroke="#d97706" stroke-width="1.6"/>
+    <text x="370" y="67" text-anchor="middle" font-size="11.5" font-weight="700" fill="#92400e">路徑符合 ^api(/.*)?$</text>
+    <text x="370" y="83" text-anchor="middle" font-size="10" fill="#92400e">mod_rewrite 比對</text>
+
+    <!-- Error 1 -->
+    <rect x="292" y="182" width="156" height="56" rx="8" fill="#fef2f2" stroke="#dc2626" stroke-width="1.5"/>
+    <text x="370" y="205" text-anchor="middle" font-size="11.5" font-weight="700" fill="#991b1b">靜態檔案分流</text>
+    <text x="370" y="223" text-anchor="middle" font-size="10.5" fill="#b91c1c">DirectoryIndex index.html</text>
+
+    <!-- Step 2 -->
+    <rect x="470" y="42" width="134" height="58" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+    <text x="537" y="66" text-anchor="middle" font-size="12" font-weight="700" fill="#1e3a8a">重寫至 index.php</text>
+    <text x="537" y="85" text-anchor="middle" font-size="10.5" fill="#475569">保留 Query [QSA,L]</text>
+
+    <!-- Decision 2 -->
+    <polygon points="690,30 756,71 690,112 624,71" fill="#fffbeb" stroke="#d97706" stroke-width="1.6"/>
+    <text x="690" y="67" text-anchor="middle" font-size="11.5" font-weight="700" fill="#92400e">目錄瀏覽或未知?</text>
+    <text x="690" y="83" text-anchor="middle" font-size="10" fill="#92400e">Options -Indexes</text>
+
+    <!-- Error 2 -->
+    <rect x="612" y="182" width="156" height="56" rx="8" fill="#fef2f2" stroke="#dc2626" stroke-width="1.5"/>
+    <text x="690" y="205" text-anchor="middle" font-size="11.5" font-weight="700" fill="#991b1b">403 / 404 回應</text>
+    <text x="690" y="223" text-anchor="middle" font-size="10.5" fill="#b91c1c">禁止列目錄或查無檔案</text>
+
+    <!-- Happy Path -->
+    <rect x="786" y="42" width="120" height="58" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="1.6"/>
+    <text x="846" y="66" text-anchor="middle" font-size="12" font-weight="700" fill="#065f46">回傳 JSON / SPA</text>
+    <text x="846" y="85" text-anchor="middle" font-size="10.5" fill="#047857">API 或前端靜態頁</text>
+
+    <!-- Arrows -->
+    <line x1="132" y1="71" x2="154" y2="71" stroke="#475569" stroke-width="1.5" marker-end="url(#arr-htaccess)"/>
+    <line x1="284" y1="71" x2="302" y2="71" stroke="#475569" stroke-width="1.5" marker-end="url(#arr-htaccess)"/>
+    <line x1="436" y1="71" x2="468" y2="71" stroke="#059669" stroke-width="1.5" marker-end="url(#arr-htaccess-ok)"/>
+    <text x="452" y="62" text-anchor="middle" font-size="10" fill="#047857">是（API 路由）</text>
+    <line x1="370" y1="112" x2="370" y2="180" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arr-htaccess-err)"/>
+    <text x="378" y="150" font-size="10.5" fill="#b91c1c">否（前端資源）</text>
+
+    <line x1="604" y1="71" x2="622" y2="71" stroke="#475569" stroke-width="1.5" marker-end="url(#arr-htaccess)"/>
+    <line x1="756" y1="71" x2="784" y2="71" stroke="#059669" stroke-width="1.5" marker-end="url(#arr-htaccess-ok)"/>
+    <text x="770" y="62" text-anchor="middle" font-size="10" fill="#047857">正常提供</text>
+    <line x1="690" y1="112" x2="690" y2="180" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arr-htaccess-err)"/>
+    <text x="698" y="150" font-size="10.5" fill="#b91c1c">違規/不存在</text>
+  </svg>
+  <div class="svg-caption">圖：Apache 接收 8000:80 請求後，保留 Authorization 標頭並將 /api/* 重寫至 index.php，其餘提供靜態 SPA</div>
 </div>
     </section>
 
     <section class="section">
-      <h2>輸入參數</h2>
+      <h2>輸入參數規格</h2>
       <table>
   <thead>
     <tr>
-      <th>參數 / 來源</th>
-      <th>型別 / 格式</th>
-      <th>說明</th>
+      <th>參數名稱</th>
+      <th>方向／來源</th>
+      <th>型別</th>
+      <th>必填與驗證規則</th>
+      <th>完整中文說明</th>
+      <th>範例值</th>
     </tr>
   </thead>
   <tbody>
     <tr>
       <td><code>GET /</code></td>
-      <td>靜態入口</td>
-      <td>由 <code>DirectoryIndex index.html</code> 提供前端 SPA 頁面。</td>
+      <td>HTTP 靜態請求</td>
+      <td>URL Path</td>
+      <td>預設入口；由 <code>DirectoryIndex index.html</code> 對應</td>
+      <td>提供前端 SPA 入口頁面與 <code>assets/</code> 靜態檔案。</td>
+      <td><code>GET http://localhost:8000/</code></td>
     </tr>
     <tr>
-      <td><code>* /api/...</code></td>
-      <td>API 請求</td>
-      <td>連同原始 Query String（<code>QSA</code>）與 <code>Authorization</code> 標頭一併轉交 <code>public/index.php</code>。</td>
+      <td><code>* /api/*</code></td>
+      <td>HTTP API 請求</td>
+      <td>URL Path + Query</td>
+      <td>符合 <code>^api(/.*)?$</code></td>
+      <td>連同原始 Query String（<code>QSA</code>）重寫至 <code>public/index.php</code>。</td>
+      <td><code>GET /api/equipment?status=使用中</code></td>
+    </tr>
+    <tr>
+      <td><code>Authorization</code></td>
+      <td>HTTP Header</td>
+      <td>string</td>
+      <td>選填；非空時觸發 <code>RewriteCond</code></td>
+      <td>透過 <code>[E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]</code> 寫入環境變數供 PHP 讀取。</td>
+      <td><code>Authorization: Bearer 4e8b...</code></td>
     </tr>
     <tr>
       <td><code>docker-compose.yml</code></td>
-      <td>服務編排</td>
-      <td>啟動 <code>mysql:8.4</code>（3306）與 <code>php-web</code>（8000:80），並注入 DB_*、CORS_ORIGINS、ALLOW_X_USER_ID 環境變數。</td>
+      <td>容器編排設定</td>
+      <td>YAML</td>
+      <td>啟動 <code>db</code>（MySQL 8.4）與 <code>web</code>（PHP 8.3）</td>
+      <td>注入 <code>DB_*</code>、<code>CORS_ORIGINS</code>、<code>ALLOW_X_USER_ID</code> 並掛載專案目錄。</td>
+      <td><code>docker compose up -d</code></td>
     </tr>
   </tbody>
 </table>
     </section>
 
     <section class="section">
-      <h2>輸出結果</h2>
+      <h2>輸出結果與副作用</h2>
+      <h3>回傳欄位拆解</h3>
       <table>
   <thead>
     <tr>
-      <th>輸出項目</th>
-      <th>型別 / 狀態碼</th>
+      <th>欄位／輸出項目</th>
+      <th>型別</th>
+      <th>可能值／格式</th>
       <th>說明</th>
     </tr>
   </thead>
   <tbody>
     <tr>
-      <td>前端靜態回應</td>
+      <td>靜態資源回應</td>
       <td>HTML / CSS / JS</td>
-      <td>直接由 Apache 高效回傳，不經 PHP 直譯器。</td>
+      <td>HTTP 200 / 304</td>
+      <td>直接由 Apache 2.4 高效回傳，不啟動 PHP 直譯器。</td>
     </tr>
     <tr>
-      <td>後端 API 回應</td>
+      <td>API 重寫回應</td>
       <td>JSON</td>
-      <td>由 <code>public/index.php</code> 處理並輸出。</td>
+      <td>HTTP 200 / 201 / 4xx / 5xx</td>
+      <td>交由 <code>public/index.php</code> 執行路由分派並輸出 JSON。</td>
     </tr>
   </tbody>
 </table>
-    </section>
+      <h3>具體回傳範例</h3>
+      <pre class="code"><code># 驗證 Apache 重寫與健康檢查端點
+$ curl -i http://localhost:8000/api/health
+HTTP/1.1 200 OK
+Access-Control-Allow-Origin: *
+Content-Type: application/json; charset=utf-8
 
-    <section class="section">
-      <h2>錯誤處理與狀態碼</h2>
+{&quot;status&quot;:&quot;ok&quot;,&quot;database&quot;:&quot;connected&quot;}</code></pre>
+      <h3>資料庫與 HTTP 副作用</h3>
       <table>
   <thead>
     <tr>
-      <th>錯誤 / 狀態碼</th>
-      <th>觸發條件</th>
-      <th>處理方式</th>
+      <th>對象（DB / HTTP / 記憶體）</th>
+      <th>操作類型</th>
+      <th>具體影響與狀態碼</th>
     </tr>
   </thead>
   <tbody>
     <tr>
-      <td><code>403 Forbidden</code></td>
-      <td>嘗試瀏覽目錄索引</td>
-      <td>因設定 <code>Options -Indexes</code>，禁止列出目錄檔案。</td>
+      <td>Apache 環境變數</td>
+      <td>寫入 <code>HTTP_AUTHORIZATION</code></td>
+      <td>解決 Apache 預設攔截 Authorization 標頭的問題。</td>
     </tr>
     <tr>
-      <td><code>404 Not Found</code></td>
-      <td>未知 /api/* 端點</td>
-      <td>由 <code>public/index.php</code> 尾端回傳 <code>{"detail": "查無此 API 端點"}</code>。</td>
+      <td>目錄安全性</td>
+      <td><code>Options -Indexes</code> + DocumentRoot=<code>public/</code></td>
+      <td>防止外部瀏覽目錄清單，並隔離 <code>src/</code> 與 <code>sql/</code> 原始碼不被直接下載。</td>
     </tr>
   </tbody>
 </table>
@@ -141,7 +233,7 @@ RUN sed -ri -e &#x27;s!/var/www/html!${APACHE_DOCUMENT_ROOT}!g&#x27; /etc/apache
     &amp;&amp; printf &#x27;&lt;Directory /var/www/html/public&gt;\n    Options -Indexes +FollowSymLinks\n    AllowOverride All\n    Require all granted\n&lt;/Directory&gt;\n&#x27; &gt; /etc/apache2/conf-available/app-public.conf \
     &amp;&amp; a2enconf app-public</code></pre>
       <h3>設計重點</h3>
-      <p>將 <code>DocumentRoot</code> 限制在 <code>public/</code> 目錄，可避免外部直接存取 <code>src/</code>、<code>sql/</code> 與設定檔。</p>
+      <p>將 <code>DocumentRoot</code> 限制在 <code>public/</code> 目錄，可避免外部直接存取 <code>src/</code>、<code>sql/</code> 與設定檔，同時讓前後端共用同一網域與連接埠。</p>
     </section>
 
     <nav class="prev-next" aria-label="頁面導覽">  <a class="prev" href="./formatters.html"><span class="dir">← 上一篇</span><span class="title">資料列格式化函式群（format_*_row）</span></a>  <a class="next" href="./router_auth_admin.html"><span class="dir">下一篇 →</span><span class="title">路由群組：CORS、Auth、Me、Admin 與 Dashboard</span></a></nav>

@@ -20,95 +20,179 @@
 
     <section class="section">
       <h2>呼叫鏈與技術標籤</h2>
-      <div class="call-chain"><span>Stored Procedure / Trigger SIGNAL</span> <span class="arrow">→</span> <span>PDOException</span> <span class="arrow">→</span> <span>public/index.php catch</span> <span class="arrow">→</span> <span>handle_pdo_exception($e)</span> <span class="arrow">→</span> <span>json_error($msg, $code)</span></div>
+      <div class="call-chain"><span>public/index.php catch (PDOException)</span> <span class="arrow">→</span> <span>handle_pdo_exception($e)</span> <span class="arrow">→</span> <span>解析 SQLSTATE / Driver Code</span> <span class="arrow">→</span> <span>json_error($msg, $httpCode)</span></div>
       <h3>相關關鍵技術</h3>
       <div class="pills">
   <a class="pill" href="../../tech.html#signal-45000">SQLSTATE 45000 錯誤碼</a>
-  <a class="pill" href="../../tech.html#triggers">MySQL 觸發器</a>
-  <a class="pill" href="../../tech.html#fk-actions">外鍵參考動作</a>
+  <a class="pill" href="../../tech.html#pdo-prepared">PDO 預處理語句</a>
 </div>
     </section>
 
     <section class="section">
-      <h2>執行流程</h2>
-      <div class="flow-strip">
-  <div class="flow-step"><span class="step-num">Step 1</span><span class="step-title">擷取 SQLSTATE 與訊息</span><span class="step-desc">從 $e-&gt;errorInfo[0] 與 $e-&gt;errorInfo[2] 取得狀態碼與資料庫錯誤訊息。</span></div>
-  <div class="flow-step"><span class="step-num">Step 2</span><span class="step-title">解析 SQLSTATE 45000</span><span class="step-desc">若訊息帶有 [401]/[403]/[404]/[409]/[422] 前綴則直接使用該狀態碼；否則依關鍵字「權限不足」→403、「查無」→404、其餘→422。</span></div>
-  <div class="flow-step"><span class="step-num">Step 3</span><span class="step-title">攔截格式與型別錯誤</span><span class="step-desc">針對 SQLSTATE 22007/22003/22001/HY000 且驅動碼 1292/1366/1264/1406 回傳 422。</span></div>
-  <div class="flow-step"><span class="step-num">Step 4</span><span class="step-title">攔截唯一鍵衝突與兜底</span><span class="step-desc">驅動碼 1062（Duplicate entry）回傳 409；其餘未預期例外隱藏細節並回傳 500。</span></div>
+      <h2>分支決策流程圖</h2>
+      <div class="svg-diagram-box">
+  <svg viewBox="0 0 920 270" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="handle_pdo_exception() SQLSTATE 轉譯流程圖">
+    <defs>
+      <marker id="arr-handlepdo" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+      </marker>
+      <marker id="arr-handlepdo-err" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626"/>
+      </marker>
+      <marker id="arr-handlepdo-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669"/>
+      </marker>
+    </defs>
+    <!-- Start -->
+    <rect x="14" y="42" width="118" height="58" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.6"/>
+    <text x="73" y="66" text-anchor="middle" font-size="12" font-weight="700" fill="#1e3a8a">捕獲 PDOException</text>
+    <text x="73" y="85" text-anchor="middle" font-size="10.5" fill="#475569">讀取 errorInfo[0..2]</text>
+
+    <!-- Step 1 -->
+    <rect x="156" y="42" width="128" height="58" rx="8" fill="#f8fafc" stroke="#475569" stroke-width="1.5"/>
+    <text x="220" y="66" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">比對 SQLSTATE</text>
+    <text x="220" y="85" text-anchor="middle" font-size="10.5" fill="#475569">$sqlState === &#x27;45000&#x27;?</text>
+
+    <!-- Decision 1 -->
+    <polygon points="370,30 436,71 370,112 304,71" fill="#fffbeb" stroke="#d97706" stroke-width="1.6"/>
+    <text x="370" y="67" text-anchor="middle" font-size="11.5" font-weight="700" fill="#92400e">為 45000 業務錯誤?</text>
+    <text x="370" y="83" text-anchor="middle" font-size="10" fill="#92400e">SP / Trigger SIGNAL</text>
+
+    <!-- Error 1 -->
+    <rect x="292" y="182" width="156" height="56" rx="8" fill="#fef2f2" stroke="#dc2626" stroke-width="1.5"/>
+    <text x="370" y="205" text-anchor="middle" font-size="11.5" font-weight="700" fill="#991b1b">檢查驅動錯誤碼</text>
+    <text x="370" y="223" text-anchor="middle" font-size="10.5" fill="#b91c1c">1292/1366→422; 1062→409</text>
+
+    <!-- Step 2 -->
+    <rect x="470" y="42" width="134" height="58" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+    <text x="537" y="66" text-anchor="middle" font-size="12" font-weight="700" fill="#1e3a8a">解析 [NNN] 前綴</text>
+    <text x="537" y="85" text-anchor="middle" font-size="10.5" fill="#475569">或「權限不足」/「查無」</text>
+
+    <!-- Decision 2 -->
+    <polygon points="690,30 756,71 690,112 624,71" fill="#fffbeb" stroke="#d97706" stroke-width="1.6"/>
+    <text x="690" y="67" text-anchor="middle" font-size="11.5" font-weight="700" fill="#92400e">命中規則?</text>
+    <text x="690" y="83" text-anchor="middle" font-size="10" fill="#92400e">403 / 404 / [NNN]</text>
+
+    <!-- Error 2 -->
+    <rect x="612" y="182" width="156" height="56" rx="8" fill="#fef2f2" stroke="#dc2626" stroke-width="1.5"/>
+    <text x="690" y="205" text-anchor="middle" font-size="11.5" font-weight="700" fill="#991b1b">預設 422 或 500</text>
+    <text x="690" y="223" text-anchor="middle" font-size="10.5" fill="#b91c1c">45000→422 / 其他→500</text>
+
+    <!-- Happy Path -->
+    <rect x="786" y="42" width="120" height="58" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="1.6"/>
+    <text x="846" y="66" text-anchor="middle" font-size="12" font-weight="700" fill="#065f46">json_error(精準碼)</text>
+    <text x="846" y="85" text-anchor="middle" font-size="10.5" fill="#047857">回傳中文 detail 並 exit</text>
+
+    <!-- Arrows -->
+    <line x1="132" y1="71" x2="154" y2="71" stroke="#475569" stroke-width="1.5" marker-end="url(#arr-handlepdo)"/>
+    <line x1="284" y1="71" x2="302" y2="71" stroke="#475569" stroke-width="1.5" marker-end="url(#arr-handlepdo)"/>
+    <line x1="436" y1="71" x2="468" y2="71" stroke="#059669" stroke-width="1.5" marker-end="url(#arr-handlepdo-ok)"/>
+    <text x="452" y="62" text-anchor="middle" font-size="10" fill="#047857">是（業務邏輯錯誤）</text>
+    <line x1="370" y1="112" x2="370" y2="180" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arr-handlepdo-err)"/>
+    <text x="378" y="150" font-size="10.5" fill="#b91c1c">否（系統/約束錯誤）</text>
+
+    <line x1="604" y1="71" x2="622" y2="71" stroke="#475569" stroke-width="1.5" marker-end="url(#arr-handlepdo)"/>
+    <line x1="756" y1="71" x2="784" y2="71" stroke="#059669" stroke-width="1.5" marker-end="url(#arr-handlepdo-ok)"/>
+    <text x="770" y="62" text-anchor="middle" font-size="10" fill="#047857">是（精準轉譯）</text>
+    <line x1="690" y1="112" x2="690" y2="180" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arr-handlepdo-err)"/>
+    <text x="698" y="150" font-size="10.5" fill="#b91c1c">否（預設降級）</text>
+  </svg>
+  <div class="svg-caption">圖：handle_pdo_exception() 依序判定 SQLSTATE 45000（[code]/權限/查無/422）、格式錯誤（422）、鍵值重複（409）與未知錯誤（500）</div>
 </div>
     </section>
 
     <section class="section">
-      <h2>輸入參數</h2>
+      <h2>輸入參數規格</h2>
       <table>
   <thead>
     <tr>
-      <th>參數 / 來源</th>
-      <th>型別 / 格式</th>
-      <th>說明</th>
+      <th>參數名稱</th>
+      <th>方向／來源</th>
+      <th>型別</th>
+      <th>必填與驗證規則</th>
+      <th>完整中文說明</th>
+      <th>範例值</th>
     </tr>
   </thead>
   <tbody>
     <tr>
       <td><code>$e</code></td>
+      <td>函式參數（IN）</td>
       <td><code>PDOException</code></td>
-      <td>由資料庫層拋出的例外物件。</td>
+      <td>必填；由 PDO 執行失敗時拋出</td>
+      <td>包含 <code>$e-&gt;errorInfo[0]</code>（SQLSTATE）、<code>[1]</code>（MySQL Driver Error Code）與 <code>[2]</code>（錯誤訊息）。</td>
+      <td><code>SQLSTATE '45000': '[404] 查無此設備'</code></td>
     </tr>
   </tbody>
 </table>
     </section>
 
     <section class="section">
-      <h2>輸出結果</h2>
+      <h2>輸出結果與副作用</h2>
+      <h3>回傳欄位拆解</h3>
       <table>
   <thead>
     <tr>
-      <th>輸出項目</th>
-      <th>型別 / 狀態碼</th>
+      <th>欄位／輸出項目</th>
+      <th>型別</th>
+      <th>可能值／格式</th>
       <th>說明</th>
     </tr>
   </thead>
   <tbody>
     <tr>
-      <td>HTTP Error JSON</td>
-      <td><code>never</code></td>
-      <td>輸出 <code>{"detail": "..."}</code> 並以精準 HTTP 狀態碼結束請求。</td>
+      <td>SQLSTATE <code>45000</code> + <code>[NNN] msg</code></td>
+      <td>HTTP <code>NNN</code></td>
+      <td>如 401 / 403 / 404 / 409 / 422</td>
+      <td>剝除 <code>[NNN]</code> 前綴後直接輸出對應 HTTP 狀態碼與中文訊息。</td>
+    </tr>
+    <tr>
+      <td>SQLSTATE <code>45000</code>（無前綴）</td>
+      <td>HTTP <code>403 / 404 / 422</code></td>
+      <td>含「權限不足」→403；「查無」開頭→404；其餘→422</td>
+      <td>相容未加狀態碼前綴的 Stored Procedure 錯誤訊息。</td>
+    </tr>
+    <tr>
+      <td>Driver Code <code>1292/1366/1264/1406</code></td>
+      <td>HTTP <code>422</code></td>
+      <td>欄位格式或數值無效</td>
+      <td>日期、整數溢位或字串過長等 MySQL 型別轉換錯誤。</td>
+    </tr>
+    <tr>
+      <td>Driver Code <code>1062</code></td>
+      <td>HTTP <code>409</code></td>
+      <td>資料重複（Duplicate entry）</td>
+      <td>違反 PRIMARY KEY 或 UNIQUE 約束時回傳 409 Conflict。</td>
+    </tr>
+    <tr>
+      <td>其他未分類資料庫錯誤</td>
+      <td>HTTP <code>500</code></td>
+      <td><code>{"detail":"伺服器內部錯誤"}</code></td>
+      <td>隱藏底層敏感 SQL 細節，避免資訊洩漏。</td>
     </tr>
   </tbody>
 </table>
-    </section>
-
-    <section class="section">
-      <h2>錯誤處理與狀態碼</h2>
+      <h3>具體回傳範例</h3>
+      <pre class="code"><code>// 當 MySQL SP 執行：
+// SIGNAL SQLSTATE &#x27;45000&#x27; SET MESSAGE_TEXT = &#x27;[409] 此設備已有進行中的報廢申請&#x27;;
+// 本函式輸出 HTTP 409 Conflict：
+{
+  &quot;detail&quot;: &quot;此設備已有進行中的報廢申請&quot;
+}</code></pre>
+      <h3>資料庫與 HTTP 副作用</h3>
       <table>
   <thead>
     <tr>
-      <th>錯誤 / 狀態碼</th>
-      <th>觸發條件</th>
-      <th>處理方式</th>
+      <th>對象（DB / HTTP / 記憶體）</th>
+      <th>操作類型</th>
+      <th>具體影響與狀態碼</th>
     </tr>
   </thead>
   <tbody>
     <tr>
-      <td><code>401 / 403 / 404 / 409 / 422</code></td>
-      <td>SQLSTATE 45000 自訂業務規則</td>
-      <td>支援 <code>[NNN] 訊息</code> 格式與中文語意推斷。</td>
-    </tr>
-    <tr>
-      <td><code>422 Unprocessable Entity</code></td>
-      <td>MySQL 1292 / 1366 / 1264 / 1406</td>
-      <td>日期、數值或字串長度不合法。</td>
-    </tr>
-    <tr>
-      <td><code>409 Conflict</code></td>
-      <td>MySQL 1062</td>
-      <td>主鍵或唯一索引重複。</td>
-    </tr>
-    <tr>
-      <td><code>500 Internal Server Error</code></td>
-      <td>其他未預期資料庫錯誤</td>
-      <td>統一回應「伺服器內部錯誤」，避免洩漏內部 SQL 結構。</td>
+      <td>HTTP 回應</td>
+      <td>呼叫 <code>json_error()</code> 並 <code>exit</code></td>
+      <td>將底層資料庫例外統一轉換為前端可直接顯示的 RESTful JSON 錯誤格式。</td>
     </tr>
   </tbody>
 </table>
@@ -151,7 +235,7 @@
     json_error(&#x27;伺服器內部錯誤&#x27;, 500);
 }</code></pre>
       <h3>設計重點</h3>
-      <p>此轉譯機制讓所有商業規則驗證可集中寫在 MySQL Stored Procedures 與 Triggers 中，同時維持前端所需的精準 HTTP 語意。</p>
+      <p>建立 MySQL Stored Procedure 與 REST API 之間的錯誤語意橋樑，使商業規則可集中撰寫於資料庫層，同時保有精準的 HTTP 狀態碼回饋。</p>
     </section>
 
     <nav class="prev-next" aria-label="頁面導覽">  <a class="prev" href="./json_response.html"><span class="dir">← 上一篇</span><span class="title">json_response() 與 json_error()</span></a>  <a class="next" href="./formatters.html"><span class="dir">下一篇 →</span><span class="title">資料列格式化函式群（format_*_row）</span></a></nav>

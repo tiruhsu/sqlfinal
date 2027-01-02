@@ -28,16 +28,47 @@
     <section class="section">
       <h2>執行流程</h2>
       <div class="flow-strip"><div class="flow-step">建立 app_db (utf8mb4_unicode_ci)</div><div class="flow-step">依相依性反向 DROP 既有資料表</div><div class="flow-step">建立 14 張 InnoDB 資料表與主鍵／外鍵／CHECK</div><div class="flow-step">建立報廢單一未結案觸發器</div></div>
+      <h3>決策與執行流程圖</h3>
+      <div style="overflow-x:auto;padding:12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;margin:12px 0;">
+<svg viewBox="0 0 820 372" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;display:block;max-width:820px;margin:0 auto;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans TC',sans-serif;">
+<defs>
+  <marker id="a-inittables" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" fill="#1d4ed8"/></marker>
+  <marker id="e-inittables" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" fill="#dc2626"/></marker>
+</defs>
+<rect x="70" y="20" width="340" height="52" rx="26" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.8"/>
+<text x="240" y="42" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1e3a8a">執行 init.sql 初始化腳本</text>
+<text x="240" y="60" text-anchor="middle" font-size="10.5" fill="#475569">建立 app_db (utf8mb4_unicode_ci)</text>
+<path d="M240,72 L240,101" stroke="#1d4ed8" stroke-width="1.6" marker-end="url(#a-inittables)"/>
+<rect x="70" y="104" width="340" height="52" rx="8" fill="#ffffff" stroke="#0f172a" stroke-width="1.6"/>
+<text x="240" y="126" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">依外鍵反向順序 DROP 既有表</text>
+<text x="240" y="144" text-anchor="middle" font-size="10.5" fill="#475569">SET FOREIGN_KEY_CHECKS = 0 / 1</text>
+<path d="M240,156 L240,185" stroke="#1d4ed8" stroke-width="1.6" marker-end="url(#a-inittables)"/>
+<rect x="70" y="188" width="340" height="52" rx="8" fill="#ffffff" stroke="#0f172a" stroke-width="1.6"/>
+<text x="240" y="210" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">建立 14 張 InnoDB 核心資料表</text>
+<text x="240" y="228" text-anchor="middle" font-size="10.5" fill="#475569">PK / FK / CHECK / 弱個體複合主鍵</text>
+<path d="M240,240 L240,269" stroke="#1d4ed8" stroke-width="1.6" marker-end="url(#a-inittables)"/>
+<rect x="70" y="272" width="340" height="52" rx="26" fill="#ecfdf5" stroke="#059669" stroke-width="1.8"/>
+<text x="240" y="294" text-anchor="middle" font-size="12.5" font-weight="700" fill="#065f46">建立報廢單一未結案觸發器</text>
+<text x="240" y="312" text-anchor="middle" font-size="10.5" fill="#047857">完成資料庫綱要初始化</text>
+</svg>
+</div>
     </section>
 
     <section class="section">
       <h2>輸入規格（Input）</h2>
-      <table><thead><tr><th>參數 / 來源</th><th>型別</th><th>說明</th></tr></thead><tbody><tr><td><code>init.sql</code></td><td>SQL 腳本</td><td>MySQL 8.4 伺服器連線與資料庫建置權限</td></tr></tbody></table>
+      <table><thead><tr><th>參數名稱</th><th>方向／來源</th><th>型別</th><th>必填與驗證規則</th><th>完整中文說明</th><th>範例值</th></tr></thead><tbody><tr><td><code>init.sql</code></td><td>SQL 腳本</td><td>DDL Script</td><td>必填；需具 CREATE/DROP 權限</td><td>於 MySQL 8.4 初始化階段匯入執行，建立 app_db 資料庫與 14 張 InnoDB 核心資料表。</td><td><code>mysql &lt; init.sql</code></td></tr></tbody></table>
     </section>
 
     <section class="section">
       <h2>輸出與副作用（Output）</h2>
+      <h3>回傳欄位與副作用明細</h3>
       <table><thead><tr><th>輸出項目 / 欄位</th><th>型別 / 結構</th><th>說明</th></tr></thead><tbody><tr><td><code>app_db</code> 14 張資料表</td><td>InnoDB Tables</td><td>完整關聯式綱要，支援 UTF-8 四位元組字元與交易完整性</td></tr></tbody></table>
+      <h3>回傳結果範例（JSON / SQL）</h3>
+      <pre class="code"><code>-- MySQL 執行結果摘要
+Query OK, 14 tables created in `app_db` (ENGINE=InnoDB, CHARSET=utf8mb4_unicode_ci)
+-- 觸發器建立完成：trg_scrap_single_active_insert, trg_scrap_single_active_update</code></pre>
+      <h3>資料庫讀寫影響（Tables Read / Written）</h3>
+      <table><thead><tr><th>資料表／檢視表名稱</th><th>操作類型 (READ / WRITE)</th><th>影響說明</th></tr></thead><tbody><tr><td><code>UNIT</code></td><td>WRITE (DDL CREATE)</td><td>單位主檔（行政／教學／研究單位）</td></tr><tr><td><code>USER_ACCOUNT</code></td><td>WRITE (DDL CREATE)</td><td>使用者帳號主檔（含密碼雜湊與啟用狀態）</td></tr><tr><td><code>AUTH_TOKEN</code></td><td>WRITE (DDL CREATE)</td><td>登入認證憑證表（SHA-256 雜湊與到期時間）</td></tr><tr><td><code>CUSTODIAN</code></td><td>WRITE (DDL CREATE)</td><td>使用者子類別：財產保管人</td></tr><tr><td><code>EQUIPMENT_MANAGER</code></td><td>WRITE (DDL CREATE)</td><td>使用者子類別：設備管理人員</td></tr><tr><td><code>SCRAP_HANDLER</code></td><td>WRITE (DDL CREATE)</td><td>使用者子類別：報廢處理人員</td></tr><tr><td><code>EQUIPMENT</code></td><td>WRITE (DDL CREATE)</td><td>設備主檔（含財產編號、狀態、存放位置等）</td></tr><tr><td><code>EQUIPMENT_CHANGE_LOG</code></td><td>WRITE (DDL CREATE)</td><td>弱個體：設備異動紀錄（複合主鍵 property_id, change_seq）</td></tr><tr><td><code>EQUIPMENT_MAINTENANCE</code></td><td>WRITE (DDL CREATE)</td><td>設備報修與維修進度紀錄表</td></tr><tr><td><code>SCRAP_APPLICATION</code></td><td>WRITE (DDL CREATE)</td><td>設備報廢申請單</td></tr><tr><td><code>INSPECTION_TASK</code></td><td>WRITE (DDL CREATE)</td><td>年度設備抽查作業主檔</td></tr><tr><td><code>AUDIT_RECORD</code></td><td>WRITE (DDL CREATE)</td><td>設備抽查查核紀錄</td></tr><tr><td><code>DEFECT_ITEM</code></td><td>WRITE (DDL CREATE)</td><td>弱個體：查核缺失項目</td></tr><tr><td><code>ANNOUNCEMENT</code></td><td>WRITE (DDL CREATE)</td><td>系統公告主檔</td></tr></tbody></table>
     </section>
 
     <section class="section">

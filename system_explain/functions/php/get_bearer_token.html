@@ -20,7 +20,7 @@
 
     <section class="section">
       <h2>呼叫鏈與技術標籤</h2>
-      <div class="call-chain"><span>require_authenticated_user() / POST /api/auth/logout</span> <span class="arrow">→</span> <span>get_bearer_token()</span> <span class="arrow">→</span> <span>$_SERVER / getallheaders()</span> <span class="arrow">→</span> <span>preg_match Bearer</span></div>
+      <div class="call-chain"><span>HTTP Authorization Header</span> <span class="arrow">→</span> <span>public/.htaccess</span> <span class="arrow">→</span> <span>get_bearer_token()</span> <span class="arrow">→</span> <span>回傳明文 Token 或 null</span></div>
       <h3>相關關鍵技術</h3>
       <div class="pills">
   <a class="pill" href="../../tech.html#apache-htaccess">Apache .htaccess 重寫</a>
@@ -29,42 +29,129 @@
     </section>
 
     <section class="section">
-      <h2>執行流程</h2>
-      <div class="flow-strip">
-  <div class="flow-step"><span class="step-num">Step 1</span><span class="step-title">讀取 $_SERVER 標頭</span><span class="step-desc">優先讀取 HTTP_AUTHORIZATION 與 REDIRECT_HTTP_AUTHORIZATION。</span></div>
-  <div class="flow-step"><span class="step-num">Step 2</span><span class="step-title">降級使用 getallheaders()</span><span class="step-desc">若 $_SERVER 皆為空，則遍歷 getallheaders() 並以不分大小寫比對 authorization。</span></div>
-  <div class="flow-step"><span class="step-num">Step 3</span><span class="step-title">正規表示式解析</span><span class="step-desc">以 /^\s*Bearer\s+(\S+)\s*$/i 擷取實際 Token 字串。</span></div>
-  <div class="flow-step"><span class="step-num">Step 4</span><span class="step-title">回傳結果</span><span class="step-desc">格式相符回傳純 Token 字串，否則回傳 null。</span></div>
+      <h2>分支決策流程圖</h2>
+      <div class="svg-diagram-box">
+  <svg viewBox="0 0 920 270" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="get_bearer_token() 多來源標頭擷取流程圖">
+    <defs>
+      <marker id="arr-gettoken" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+      </marker>
+      <marker id="arr-gettoken-err" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626"/>
+      </marker>
+      <marker id="arr-gettoken-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669"/>
+      </marker>
+    </defs>
+    <!-- Start -->
+    <rect x="14" y="42" width="118" height="58" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.6"/>
+    <text x="73" y="66" text-anchor="middle" font-size="12" font-weight="700" fill="#1e3a8a">呼叫函式</text>
+    <text x="73" y="85" text-anchor="middle" font-size="10.5" fill="#475569">擷取認證標頭</text>
+
+    <!-- Step 1 -->
+    <rect x="156" y="42" width="128" height="58" rx="8" fill="#f8fafc" stroke="#475569" stroke-width="1.5"/>
+    <text x="220" y="66" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">讀取 $_SERVER</text>
+    <text x="220" y="85" text-anchor="middle" font-size="10.5" fill="#475569">HTTP_ / REDIRECT_</text>
+
+    <!-- Decision 1 -->
+    <polygon points="370,30 436,71 370,112 304,71" fill="#fffbeb" stroke="#d97706" stroke-width="1.6"/>
+    <text x="370" y="67" text-anchor="middle" font-size="11.5" font-weight="700" fill="#92400e">取得標頭?</text>
+    <text x="370" y="83" text-anchor="middle" font-size="10" fill="#92400e">非 null 則跳過備援</text>
+
+    <!-- Error 1 -->
+    <rect x="292" y="182" width="156" height="56" rx="8" fill="#fef2f2" stroke="#dc2626" stroke-width="1.5"/>
+    <text x="370" y="205" text-anchor="middle" font-size="11.5" font-weight="700" fill="#991b1b">呼叫 getallheaders()</text>
+    <text x="370" y="223" text-anchor="middle" font-size="10.5" fill="#b91c1c">不分大小寫搜尋</text>
+
+    <!-- Step 2 -->
+    <rect x="470" y="42" width="134" height="58" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+    <text x="537" y="66" text-anchor="middle" font-size="12" font-weight="700" fill="#1e3a8a">檢查 $authHeader</text>
+    <text x="537" y="85" text-anchor="middle" font-size="10.5" fill="#475569">是否仍為 null</text>
+
+    <!-- Decision 2 -->
+    <polygon points="690,30 756,71 690,112 624,71" fill="#fffbeb" stroke="#d97706" stroke-width="1.6"/>
+    <text x="690" y="67" text-anchor="middle" font-size="11.5" font-weight="700" fill="#92400e">符合 Bearer 格式?</text>
+    <text x="690" y="83" text-anchor="middle" font-size="10" fill="#92400e">preg_match 驗證</text>
+
+    <!-- Error 2 -->
+    <rect x="612" y="182" width="156" height="56" rx="8" fill="#fef2f2" stroke="#dc2626" stroke-width="1.5"/>
+    <text x="690" y="205" text-anchor="middle" font-size="11.5" font-weight="700" fill="#991b1b">回傳 null</text>
+    <text x="690" y="223" text-anchor="middle" font-size="10.5" fill="#b91c1c">交由呼叫端決定 401</text>
+
+    <!-- Happy Path -->
+    <rect x="786" y="42" width="120" height="58" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="1.6"/>
+    <text x="846" y="66" text-anchor="middle" font-size="12" font-weight="700" fill="#065f46">回傳 Token 字串</text>
+    <text x="846" y="85" text-anchor="middle" font-size="10.5" fill="#047857">$m[1] 64 碼 Hex</text>
+
+    <!-- Arrows -->
+    <line x1="132" y1="71" x2="154" y2="71" stroke="#475569" stroke-width="1.5" marker-end="url(#arr-gettoken)"/>
+    <line x1="284" y1="71" x2="302" y2="71" stroke="#475569" stroke-width="1.5" marker-end="url(#arr-gettoken)"/>
+    <line x1="436" y1="71" x2="468" y2="71" stroke="#059669" stroke-width="1.5" marker-end="url(#arr-gettoken-ok)"/>
+    <text x="452" y="62" text-anchor="middle" font-size="10" fill="#047857">是（直接解析）</text>
+    <line x1="370" y1="112" x2="370" y2="180" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arr-gettoken-err)"/>
+    <text x="378" y="150" font-size="10.5" fill="#b91c1c">否（嘗試 getallheaders）</text>
+
+    <line x1="604" y1="71" x2="622" y2="71" stroke="#475569" stroke-width="1.5" marker-end="url(#arr-gettoken)"/>
+    <line x1="756" y1="71" x2="784" y2="71" stroke="#059669" stroke-width="1.5" marker-end="url(#arr-gettoken-ok)"/>
+    <text x="770" y="62" text-anchor="middle" font-size="10" fill="#047857">是（擷取成功）</text>
+    <line x1="690" y1="112" x2="690" y2="180" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arr-gettoken-err)"/>
+    <text x="698" y="150" font-size="10.5" fill="#b91c1c">否（格式不符或空）</text>
+  </svg>
+  <div class="svg-caption">圖：get_bearer_token() 依序檢查 $_SERVER 與 getallheaders() 並以正規表示式解析 Bearer Token</div>
 </div>
     </section>
 
     <section class="section">
-      <h2>輸入參數</h2>
+      <h2>輸入參數規格</h2>
       <table>
   <thead>
     <tr>
-      <th>參數 / 來源</th>
-      <th>型別 / 格式</th>
-      <th>說明</th>
+      <th>參數名稱</th>
+      <th>方向／來源</th>
+      <th>型別</th>
+      <th>必填與驗證規則</th>
+      <th>完整中文說明</th>
+      <th>範例值</th>
     </tr>
   </thead>
   <tbody>
     <tr>
-      <td>HTTP Header</td>
-      <td><code>Authorization: Bearer &lt;token&gt;</code></td>
-      <td>由用戶端夾帶，並經由 <code>public/.htaccess</code> 轉發至 <code>HTTP_AUTHORIZATION</code>。</td>
+      <td><code>$_SERVER['HTTP_AUTHORIZATION']</code></td>
+      <td>HTTP Header（經 Apache）</td>
+      <td>string | null</td>
+      <td>選填；格式須為 <code>Bearer &lt;token&gt;</code></td>
+      <td>由 <code>public/.htaccess</code> 轉發的標準 Authorization 標頭。</td>
+      <td><code>'Bearer a3f9...c12e'</code></td>
+    </tr>
+    <tr>
+      <td><code>$_SERVER['REDIRECT_HTTP_AUTHORIZATION']</code></td>
+      <td>Apache 重寫環境變數</td>
+      <td>string | null</td>
+      <td>選填；備援來源</td>
+      <td>部分 Apache mod_rewrite 環境下會加上 <code>REDIRECT_</code> 前綴。</td>
+      <td><code>'Bearer a3f9...c12e'</code></td>
+    </tr>
+    <tr>
+      <td><code>getallheaders()</code></td>
+      <td>PHP Apache SAPI 函式</td>
+      <td>array&lt;string, string&gt;</td>
+      <td>選填；前兩者皆為 null 時啟用</td>
+      <td>不分大小寫比對 <code>authorization</code> 鍵值，確保跨平台相容。</td>
+      <td><code>['Authorization' =&gt; 'Bearer a3f9...']</code></td>
     </tr>
   </tbody>
 </table>
     </section>
 
     <section class="section">
-      <h2>輸出結果</h2>
+      <h2>輸出結果與副作用</h2>
+      <h3>回傳欄位拆解</h3>
       <table>
   <thead>
     <tr>
-      <th>輸出項目</th>
-      <th>型別 / 狀態碼</th>
+      <th>欄位／輸出項目</th>
+      <th>型別</th>
+      <th>可能值／格式</th>
       <th>說明</th>
     </tr>
   </thead>
@@ -72,27 +159,32 @@
     <tr>
       <td>回傳值</td>
       <td><code>?string</code></td>
-      <td>64 字元十六進位明文 Token；若無標頭或格式錯誤則回傳 <code>null</code>。</td>
+      <td>非空白 Token 字串或 <code>null</code></td>
+      <td>成功比對 <code>/^\s*Bearer\s+(\S+)\s*$/i</code> 時回傳 <code>$m[1]</code>，否則回傳 <code>null</code>。</td>
     </tr>
   </tbody>
 </table>
-    </section>
+      <h3>具體回傳範例</h3>
+      <pre class="code"><code>// 輸入標頭：Authorization: Bearer 9f86d081884c7d659a2feaa0c55ad015...
+// 回傳值：
+&quot;9f86d081884c7d659a2feaa0c55ad015...&quot;
 
-    <section class="section">
-      <h2>錯誤處理與狀態碼</h2>
+// 若無標頭或為 Basic Auth：
+null</code></pre>
+      <h3>資料庫與 HTTP 副作用</h3>
       <table>
   <thead>
     <tr>
-      <th>錯誤 / 狀態碼</th>
-      <th>觸發條件</th>
-      <th>處理方式</th>
+      <th>對象（DB / HTTP / 記憶體）</th>
+      <th>操作類型</th>
+      <th>具體影響與狀態碼</th>
     </tr>
   </thead>
   <tbody>
     <tr>
-      <td>無例外拋出</td>
-      <td>—</td>
-      <td>本函式僅負責擷取；缺少 Token 時回傳 <code>null</code>，交由呼叫端決定是否回傳 401。</td>
+      <td>無副作用（純讀取）</td>
+      <td>僅讀取 <code>$_SERVER</code> 與 HTTP 標頭</td>
+      <td>不存取資料庫、不輸出 HTTP 回應，也不終止請求。</td>
     </tr>
   </tbody>
 </table>
@@ -129,7 +221,7 @@
 }
 </code></pre>
       <h3>設計重點</h3>
-      <p>Apache 搭配 mod_rewrite 時常將 <code>Authorization</code> 標頭改寫或隱藏，因此需同時相容 <code>HTTP_AUTHORIZATION</code>、<code>REDIRECT_HTTP_AUTHORIZATION</code> 與 <code>getallheaders()</code>。</p>
+      <p>Apache 預設會剝除 PHP 的 <code>Authorization</code> 標頭，本函式搭配 <code>.htaccess</code> 的 <code>E=HTTP_AUTHORIZATION</code> 與三層備援機制，確保 Docker 與本機環境皆能穩定取得 Token。</p>
     </section>
 
     <nav class="prev-next" aria-label="頁面導覽">  <a class="prev" href="./call_sp_out.html"><span class="dir">← 上一篇</span><span class="title">call_sp_out()</span></a>  <a class="next" href="./require_authenticated_user.html"><span class="dir">下一篇 →</span><span class="title">require_authenticated_user()</span></a></nav>

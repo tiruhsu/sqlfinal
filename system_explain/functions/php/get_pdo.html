@@ -30,62 +30,145 @@
     </section>
 
     <section class="section">
-      <h2>執行流程</h2>
-      <div class="flow-strip">
-  <div class="flow-step"><span class="step-num">Step 1</span><span class="step-title">檢查靜態快取</span><span class="step-desc">若 static $pdo 已為 PDO 實例則直接回傳，避免單次請求重複連線。</span></div>
-  <div class="flow-step"><span class="step-num">Step 2</span><span class="step-title">讀取環境變數</span><span class="step-desc">依序讀取 DB_HOST、DB_PORT、DB_NAME、DB_USER、DB_PASSWORD，未設定時套用預設值。</span></div>
-  <div class="flow-step"><span class="step-num">Step 3</span><span class="step-title">建立 PDO 連線</span><span class="step-desc">以 charset=utf8mb4、ERRMODE_EXCEPTION、FETCH_ASSOC、EMULATE_PREPARES=false 初始化。</span></div>
-  <div class="flow-step"><span class="step-num">Step 4</span><span class="step-title">統一連線排序規則</span><span class="step-desc">執行 SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci，避免跨表字串比對錯誤。</span></div>
+      <h2>分支決策流程圖</h2>
+      <div class="svg-diagram-box">
+  <svg viewBox="0 0 920 270" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="get_pdo() 連線快取與初始化流程圖">
+    <defs>
+      <marker id="arr-getpdo" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+      </marker>
+      <marker id="arr-getpdo-err" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626"/>
+      </marker>
+      <marker id="arr-getpdo-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669"/>
+      </marker>
+    </defs>
+    <!-- Start -->
+    <rect x="14" y="42" width="118" height="58" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.6"/>
+    <text x="73" y="66" text-anchor="middle" font-size="12" font-weight="700" fill="#1e3a8a">呼叫 get_pdo()</text>
+    <text x="73" y="85" text-anchor="middle" font-size="10.5" fill="#475569">請求內取得連線</text>
+
+    <!-- Step 1 -->
+    <rect x="156" y="42" width="128" height="58" rx="8" fill="#f8fafc" stroke="#475569" stroke-width="1.5"/>
+    <text x="220" y="66" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">檢查 static $pdo</text>
+    <text x="220" y="85" text-anchor="middle" font-size="10.5" fill="#475569">instanceof PDO</text>
+
+    <!-- Decision 1 -->
+    <polygon points="370,30 436,71 370,112 304,71" fill="#fffbeb" stroke="#d97706" stroke-width="1.6"/>
+    <text x="370" y="67" text-anchor="middle" font-size="11.5" font-weight="700" fill="#92400e">已快取?</text>
+    <text x="370" y="83" text-anchor="middle" font-size="10" fill="#92400e">非 null 實例</text>
+
+    <!-- Error 1 -->
+    <rect x="292" y="182" width="156" height="56" rx="8" fill="#fef2f2" stroke="#dc2626" stroke-width="1.5"/>
+    <text x="370" y="205" text-anchor="middle" font-size="11.5" font-weight="700" fill="#991b1b">直接回傳快取</text>
+    <text x="370" y="223" text-anchor="middle" font-size="10.5" fill="#b91c1c">零重複連線開銷</text>
+
+    <!-- Step 2 -->
+    <rect x="470" y="42" width="134" height="58" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+    <text x="537" y="66" text-anchor="middle" font-size="12" font-weight="700" fill="#1e3a8a">讀取 DB_* 環境變數</text>
+    <text x="537" y="85" text-anchor="middle" font-size="10.5" fill="#475569">組裝 DSN 與選項</text>
+
+    <!-- Decision 2 -->
+    <polygon points="690,30 756,71 690,112 624,71" fill="#fffbeb" stroke="#d97706" stroke-width="1.6"/>
+    <text x="690" y="67" text-anchor="middle" font-size="11.5" font-weight="700" fill="#92400e">new PDO 成功?</text>
+    <text x="690" y="83" text-anchor="middle" font-size="10" fill="#92400e">SET NAMES utf8mb4</text>
+
+    <!-- Error 2 -->
+    <rect x="612" y="182" width="156" height="56" rx="8" fill="#fef2f2" stroke="#dc2626" stroke-width="1.5"/>
+    <text x="690" y="205" text-anchor="middle" font-size="11.5" font-weight="700" fill="#991b1b">拋出 PDOException</text>
+    <text x="690" y="223" text-anchor="middle" font-size="10.5" fill="#b91c1c">/health→503 其他→500</text>
+
+    <!-- Happy Path -->
+    <rect x="786" y="42" width="120" height="58" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="1.6"/>
+    <text x="846" y="66" text-anchor="middle" font-size="12" font-weight="700" fill="#065f46">回傳 PDO 實例</text>
+    <text x="846" y="85" text-anchor="middle" font-size="10.5" fill="#047857">寫入 static $pdo</text>
+
+    <!-- Arrows -->
+    <line x1="132" y1="71" x2="154" y2="71" stroke="#475569" stroke-width="1.5" marker-end="url(#arr-getpdo)"/>
+    <line x1="284" y1="71" x2="302" y2="71" stroke="#475569" stroke-width="1.5" marker-end="url(#arr-getpdo)"/>
+    <line x1="436" y1="71" x2="468" y2="71" stroke="#059669" stroke-width="1.5" marker-end="url(#arr-getpdo-ok)"/>
+    <text x="452" y="62" text-anchor="middle" font-size="10" fill="#047857">否（首次建立）</text>
+    <line x1="370" y1="112" x2="370" y2="180" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arr-getpdo-err)"/>
+    <text x="378" y="150" font-size="10.5" fill="#b91c1c">是（命中快取）</text>
+
+    <line x1="604" y1="71" x2="622" y2="71" stroke="#475569" stroke-width="1.5" marker-end="url(#arr-getpdo)"/>
+    <line x1="756" y1="71" x2="784" y2="71" stroke="#059669" stroke-width="1.5" marker-end="url(#arr-getpdo-ok)"/>
+    <text x="770" y="62" text-anchor="middle" font-size="10" fill="#047857">成功</text>
+    <line x1="690" y1="112" x2="690" y2="180" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arr-getpdo-err)"/>
+    <text x="698" y="150" font-size="10.5" fill="#b91c1c">失敗（斷線/帳密錯）</text>
+  </svg>
+  <div class="svg-caption">圖：get_pdo() 靜態單例快取檢查、環境變數讀取、PDO 初始化與連線失敗例外出口</div>
 </div>
     </section>
 
     <section class="section">
-      <h2>輸入參數</h2>
+      <h2>輸入參數規格</h2>
       <table>
   <thead>
     <tr>
-      <th>參數 / 來源</th>
-      <th>型別 / 格式</th>
-      <th>說明</th>
+      <th>參數名稱</th>
+      <th>方向／來源</th>
+      <th>型別</th>
+      <th>必填與驗證規則</th>
+      <th>完整中文說明</th>
+      <th>範例值</th>
     </tr>
   </thead>
   <tbody>
     <tr>
       <td><code>DB_HOST</code></td>
-      <td>env / string</td>
-      <td>資料庫主機位置，預設 <code>127.0.0.1</code>（Docker 為 <code>db</code>）。</td>
+      <td>環境變數（env）</td>
+      <td>string</td>
+      <td>選填；未設時預設 <code>127.0.0.1</code></td>
+      <td>MySQL 伺服器主機位址或 Docker 服務名稱。</td>
+      <td><code>db</code></td>
     </tr>
     <tr>
       <td><code>DB_PORT</code></td>
-      <td>env / string</td>
-      <td>資料庫連接埠，預設 <code>3306</code>。</td>
+      <td>環境變數（env）</td>
+      <td>string</td>
+      <td>選填；未設時預設 <code>3306</code></td>
+      <td>MySQL 監聽連接埠號。</td>
+      <td><code>3306</code></td>
     </tr>
     <tr>
       <td><code>DB_NAME</code></td>
-      <td>env / string</td>
-      <td>資料庫名稱，預設 <code>app_db</code>。</td>
+      <td>環境變數（env）</td>
+      <td>string</td>
+      <td>選填；未設時預設 <code>app_db</code></td>
+      <td>連線後預設使用的資料庫 Schema 名稱。</td>
+      <td><code>app_db</code></td>
     </tr>
     <tr>
       <td><code>DB_USER</code></td>
-      <td>env / string</td>
-      <td>資料庫帳號，預設 <code>app_user</code>。</td>
+      <td>環境變數（env）</td>
+      <td>string</td>
+      <td>選填；未設時預設 <code>app_user</code></td>
+      <td>連線 MySQL 使用的應用程式帳號。</td>
+      <td><code>app_user</code></td>
     </tr>
     <tr>
       <td><code>DB_PASSWORD</code></td>
-      <td>env / string</td>
-      <td>資料庫密碼，允許空字串，未定義時預設 <code>mysql</code>。</td>
+      <td>環境變數（env）</td>
+      <td>string</td>
+      <td>選填；允許空字串，未定義時預設 <code>mysql</code></td>
+      <td>MySQL 帳號密碼，以嚴格比對 <code>!== false</code> 支援空密碼。</td>
+      <td><code>mysql</code></td>
     </tr>
   </tbody>
 </table>
     </section>
 
     <section class="section">
-      <h2>輸出結果</h2>
+      <h2>輸出結果與副作用</h2>
+      <h3>回傳欄位拆解</h3>
       <table>
   <thead>
     <tr>
-      <th>輸出項目</th>
-      <th>型別 / 狀態碼</th>
+      <th>欄位／輸出項目</th>
+      <th>型別</th>
+      <th>可能值／格式</th>
       <th>說明</th>
     </tr>
   </thead>
@@ -93,27 +176,42 @@
     <tr>
       <td>回傳值</td>
       <td><code>PDO</code></td>
-      <td>已設定完成之單例 PDO 連線物件，供後續 <code>call_sp*</code> 使用。</td>
+      <td>單例 PDO 物件</td>
+      <td>已啟用 <code>ERRMODE_EXCEPTION</code>、<code>FETCH_ASSOC</code>、<code>EMULATE_PREPARES=false</code> 的連線。</td>
     </tr>
   </tbody>
 </table>
-    </section>
-
-    <section class="section">
-      <h2>錯誤處理與狀態碼</h2>
+      <h3>具體回傳範例</h3>
+      <pre class="code"><code>// 取得並重用單例 PDO 連線
+$pdo = get_pdo();
+// 屬性狀態：
+// PDO::ATTR_ERRMODE          =&gt; PDO::ERRMODE_EXCEPTION
+// PDO::ATTR_DEFAULT_FETCH_MODE =&gt; PDO::FETCH_ASSOC
+// PDO::ATTR_EMULATE_PREPARES =&gt; false</code></pre>
+      <h3>資料庫與 HTTP 副作用</h3>
       <table>
   <thead>
     <tr>
-      <th>錯誤 / 狀態碼</th>
-      <th>觸發條件</th>
-      <th>處理方式</th>
+      <th>對象（DB / HTTP / 記憶體）</th>
+      <th>操作類型</th>
+      <th>具體影響與狀態碼</th>
     </tr>
   </thead>
   <tbody>
     <tr>
-      <td><code>PDOException</code></td>
-      <td>連線失敗 / 帳密錯誤</td>
-      <td>由 <code>public/index.php</code> 的 <code>/api/health</code> 回傳 503，其餘端點由 <code>handle_pdo_exception()</code> 回傳 500。</td>
+      <td>PHP 靜態記憶體</td>
+      <td>寫入 <code>static $pdo</code></td>
+      <td>單一 HTTP 請求生命週期內僅建立一次 TCP 連線，後續呼叫直接複用。</td>
+    </tr>
+    <tr>
+      <td>MySQL Session</td>
+      <td>執行 <code>SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci</code></td>
+      <td>統一連線字元集與排序規則，防止中文與 Emoji 亂碼或跨表比對錯誤。</td>
+    </tr>
+    <tr>
+      <td>HTTP 回應（異常時）</td>
+      <td>拋出 <code>PDOException</code></td>
+      <td>於 <code>/api/health</code> 轉為 HTTP 503；其餘路由由 <code>handle_pdo_exception()</code> 轉為 HTTP 500。</td>
     </tr>
   </tbody>
 </table>

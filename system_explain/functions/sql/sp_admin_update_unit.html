@@ -28,16 +28,79 @@
     <section class="section">
       <h2>執行流程</h2>
       <div class="flow-strip"><div class="flow-step">CALL sp_require_manager</div><div class="flow-step">確認 unit_id 存在</div><div class="flow-step">驗證名稱與類別合法</div><div class="flow-step">UPDATE UNIT 並回傳更新結果</div></div>
+      <h3>決策與執行流程圖</h3>
+      <div style="overflow-x:auto;padding:12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;margin:12px 0;">
+<svg viewBox="0 0 820 624" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;display:block;max-width:820px;margin:0 auto;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans TC',sans-serif;">
+<defs>
+  <marker id="a-spadminupdateunit" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" fill="#1d4ed8"/></marker>
+  <marker id="e-spadminupdateunit" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" fill="#dc2626"/></marker>
+</defs>
+<rect x="70" y="20" width="340" height="52" rx="26" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.8"/>
+<text x="240" y="42" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1e3a8a">呼叫 sp_admin_update_unit()</text>
+<text x="240" y="60" text-anchor="middle" font-size="10.5" fill="#475569">接收輸入參數並進入程序</text>
+<path d="M240,72 L240,101" stroke="#1d4ed8" stroke-width="1.6" marker-end="url(#a-spadminupdateunit)"/>
+<rect x="70" y="104" width="340" height="52" rx="8" fill="#ffffff" stroke="#0f172a" stroke-width="1.6"/>
+<text x="240" y="126" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">權限／前置驗證呼叫</text>
+<text x="240" y="144" text-anchor="middle" font-size="10.5" fill="#475569">CALL sp_require_manager</text>
+<path d="M240,156 L240,181" stroke="#1d4ed8" stroke-width="1.6" marker-end="url(#a-spadminupdateunit)"/>
+<polygon points="240,184 405,214 240,244 75,214" fill="#fffbeb" stroke="#d97706" stroke-width="1.8"/>
+<text x="240" y="211" text-anchor="middle" font-size="11.5" font-weight="700" fill="#92400e">條件與權限驗證 #1</text>
+<text x="240" y="228" text-anchor="middle" font-size="10" fill="#b45309">通過檢核？</text>
+<path d="M405,214 L486,214" stroke="#dc2626" stroke-width="1.6" marker-end="url(#e-spadminupdateunit)"/>
+<text x="447" y="208" text-anchor="middle" font-size="10" font-weight="700" fill="#dc2626">否</text>
+<rect x="490" y="190" width="314" height="48" rx="6" fill="#fef2f2" stroke="#dc2626" stroke-width="1.5"/>
+<text x="647" y="209" text-anchor="middle" font-size="10.5" font-weight="700" fill="#991b1b">SIGNAL SQLSTATE &#x27;45000&#x27;</text>
+<text x="647" y="226" text-anchor="middle" font-size="9.8" fill="#b91c1c">[404] 查無此單位</text>
+<path d="M240,244 L240,265" stroke="#1d4ed8" stroke-width="1.6" marker-end="url(#a-spadminupdateunit)"/>
+<text x="252" y="259" font-size="10" font-weight="700" fill="#059669">是</text>
+<polygon points="240,268 405,298 240,328 75,298" fill="#fffbeb" stroke="#d97706" stroke-width="1.8"/>
+<text x="240" y="295" text-anchor="middle" font-size="11.5" font-weight="700" fill="#92400e">條件與權限驗證 #2</text>
+<text x="240" y="312" text-anchor="middle" font-size="10" fill="#b45309">通過檢核？</text>
+<path d="M405,298 L486,298" stroke="#dc2626" stroke-width="1.6" marker-end="url(#e-spadminupdateunit)"/>
+<text x="447" y="292" text-anchor="middle" font-size="10" font-weight="700" fill="#dc2626">否</text>
+<rect x="490" y="274" width="314" height="48" rx="6" fill="#fef2f2" stroke="#dc2626" stroke-width="1.5"/>
+<text x="647" y="293" text-anchor="middle" font-size="10.5" font-weight="700" fill="#991b1b">SIGNAL SQLSTATE &#x27;45000&#x27;</text>
+<text x="647" y="310" text-anchor="middle" font-size="9.8" fill="#b91c1c">[422] 單位名稱不可為空白</text>
+<path d="M240,328 L240,349" stroke="#1d4ed8" stroke-width="1.6" marker-end="url(#a-spadminupdateunit)"/>
+<text x="252" y="343" font-size="10" font-weight="700" fill="#059669">是</text>
+<polygon points="240,352 405,382 240,412 75,382" fill="#fffbeb" stroke="#d97706" stroke-width="1.8"/>
+<text x="240" y="379" text-anchor="middle" font-size="11.5" font-weight="700" fill="#92400e">條件與權限驗證 #3</text>
+<text x="240" y="396" text-anchor="middle" font-size="10" fill="#b45309">通過檢核？</text>
+<path d="M405,382 L486,382" stroke="#dc2626" stroke-width="1.6" marker-end="url(#e-spadminupdateunit)"/>
+<text x="447" y="376" text-anchor="middle" font-size="10" font-weight="700" fill="#dc2626">否</text>
+<rect x="490" y="358" width="314" height="48" rx="6" fill="#fef2f2" stroke="#dc2626" stroke-width="1.5"/>
+<text x="647" y="377" text-anchor="middle" font-size="10.5" font-weight="700" fill="#991b1b">SIGNAL SQLSTATE &#x27;45000&#x27;</text>
+<text x="647" y="394" text-anchor="middle" font-size="9.8" fill="#b91c1c">[422] 單位類別須為行政單位、教學單位或研究單位</text>
+<path d="M240,412 L240,437" stroke="#1d4ed8" stroke-width="1.6" marker-end="url(#a-spadminupdateunit)"/>
+<text x="252" y="429" font-size="10" font-weight="700" fill="#059669">是</text>
+<rect x="70" y="440" width="340" height="52" rx="8" fill="#ffffff" stroke="#0f172a" stroke-width="1.6"/>
+<text x="240" y="462" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">執行資料寫入 (INSERT/UPDATE/DELETE)</text>
+<text x="240" y="480" text-anchor="middle" font-size="10.5" fill="#475569">UNIT</text>
+<path d="M240,492 L240,521" stroke="#1d4ed8" stroke-width="1.6" marker-end="url(#a-spadminupdateunit)"/>
+<rect x="70" y="524" width="340" height="52" rx="26" fill="#ecfdf5" stroke="#059669" stroke-width="1.8"/>
+<text x="240" y="546" text-anchor="middle" font-size="12.5" font-weight="700" fill="#065f46">回傳查詢結果集 / 完成執行</text>
+<text x="240" y="564" text-anchor="middle" font-size="10.5" fill="#047857">結束預存程序</text>
+</svg>
+</div>
     </section>
 
     <section class="section">
       <h2>輸入規格（Input）</h2>
-      <table><thead><tr><th>參數 / 來源</th><th>型別</th><th>說明</th></tr></thead><tbody><tr><td><code>p_actor_id</code> (IN)</td><td>INT</td><td>預存程序輸入參數</td></tr><tr><td><code>p_unit_id</code> (IN)</td><td>INT</td><td>預存程序輸入參數</td></tr><tr><td><code>p_name</code> (IN)</td><td>VARCHAR(50)</td><td>預存程序輸入參數</td></tr><tr><td><code>p_type</code> (IN)</td><td>VARCHAR(20)</td><td>預存程序輸入參數</td></tr></tbody></table>
+      <table><thead><tr><th>參數名稱</th><th>方向／來源</th><th>型別</th><th>必填與驗證規則</th><th>完整中文說明</th><th>範例值</th></tr></thead><tbody><tr><td><code>p_actor_id</code></td><td>IN</td><td><code>INT</code></td><td>必填；須為啟用中之有效使用者 ID</td><td>發起此次 API／程序呼叫的使用者編號。</td><td><code>1</code></td></tr><tr><td><code>p_unit_id</code></td><td>IN</td><td><code>INT</code></td><td>必填；須存在於 UNIT.unit_id</td><td>所屬單位編號（行政／教學／研究單位）。</td><td><code>1</code></td></tr><tr><td><code>p_name</code></td><td>IN</td><td><code>VARCHAR(50)</code></td><td>必填；不可空白，長度 &lt;= 30</td><td>使用者真實姓名或顯示名稱。</td><td><code>&#x27;王小明&#x27;</code></td></tr><tr><td><code>p_type</code></td><td>IN</td><td><code>VARCHAR(20)</code></td><td>必填；依程序內條件檢核</td><td>預存程序參數 p_type，傳遞業務操作所需資料。</td><td><code>依欄位型別帶入</code></td></tr></tbody></table>
     </section>
 
     <section class="section">
       <h2>輸出與副作用（Output）</h2>
+      <h3>回傳欄位與副作用明細</h3>
       <table><thead><tr><th>輸出項目 / 欄位</th><th>型別 / 結構</th><th>說明</th></tr></thead><tbody><tr><td>更新後單位資料</td><td>1 筆</td><td>unit_id, unit_name, unit_type</td></tr></tbody></table>
+      <h3>回傳結果範例（JSON / SQL）</h3>
+      <pre class="code"><code>{
+  &quot;unit_id&quot;: 1,
+  &quot;unit_name&quot;: &quot;資訊工程學系&quot;,
+  &quot;unit_type&quot;: &quot;教學單位&quot;
+}</code></pre>
+      <h3>資料庫讀寫影響（Tables Read / Written）</h3>
+      <table><thead><tr><th>資料表／檢視表名稱</th><th>操作類型 (READ / WRITE)</th><th>影響說明</th></tr></thead><tbody><tr><td><code>UNIT</code></td><td>READ / WRITE (UPDATE)</td><td>單位主檔（行政／教學／研究單位）</td></tr></tbody></table>
     </section>
 
     <section class="section">

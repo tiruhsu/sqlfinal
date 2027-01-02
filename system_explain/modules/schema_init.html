@@ -22,6 +22,155 @@
     <section class="section">
       <h2>模組運作流程</h2>
       <div class="flow-strip"><div class="flow-step">建立 app_db (utf8mb4_unicode_ci)</div><div class="flow-step">建立 14 張 InnoDB 資料表</div><div class="flow-step">套用外鍵與 CHECK 約束</div><div class="flow-step">建立報廢防重複觸發器</div></div>
+      <h3>14 張資料表外鍵相依與 ON DELETE 連鎖規則圖</h3>
+      <div style="overflow-x:auto;padding:12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;margin:12px 0;">
+        <svg viewBox="0 0 960 560" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;display:block;min-width:720px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans TC',sans-serif;">
+          <defs>
+            <marker id="arr-cascade" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M0,1 L10,5 L0,9 z" fill="#1d4ed8"/>
+            </marker>
+            <marker id="arr-restrict" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M0,1 L10,5 L0,9 z" fill="#dc2626"/>
+            </marker>
+            <marker id="arr-setnull" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M0,1 L10,5 L0,9 z" fill="#d97706"/>
+            </marker>
+          </defs>
+          <!-- Legend -->
+          <rect x="16" y="10" width="928" height="36" rx="6" fill="#ffffff" stroke="#cbd5e1"/>
+          <text x="30" y="33" font-size="12" font-weight="700" fill="#0f172a">外鍵刪除動作圖例：</text>
+          <line x1="155" y1="28" x2="195" y2="28" stroke="#1d4ed8" stroke-width="2" marker-end="url(#arr-cascade)"/>
+          <text x="203" y="33" font-size="12" fill="#1d4ed8" font-weight="600">ON DELETE CASCADE（連鎖刪除）</text>
+          <line x1="415" y1="28" x2="455" y2="28" stroke="#dc2626" stroke-width="2" marker-end="url(#arr-restrict)"/>
+          <text x="463" y="33" font-size="12" fill="#dc2626" font-weight="600">ON DELETE RESTRICT（禁止刪除）</text>
+          <line x1="670" y1="28" x2="710" y2="28" stroke="#d97706" stroke-width="2" stroke-dasharray="5,3" marker-end="url(#arr-setnull)"/>
+          <text x="718" y="33" font-size="12" fill="#b45309" font-weight="600">ON DELETE SET NULL（設為空值）</text>
+
+          <!-- Tier 1: Root Tables -->
+          <rect x="30" y="68" width="150" height="52" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.8"/>
+          <text x="105" y="90" text-anchor="middle" font-size="13" font-weight="700" fill="#1e3a8a">UNIT</text>
+          <text x="105" y="109" text-anchor="middle" font-size="11" fill="#475569">PK: unit_id</text>
+
+          <rect x="740" y="68" width="190" height="52" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.8"/>
+          <text x="835" y="90" text-anchor="middle" font-size="13" font-weight="700" fill="#1e3a8a">INSPECTION_TASK</text>
+          <text x="835" y="109" text-anchor="middle" font-size="11" fill="#475569">PK: task_id</text>
+
+          <!-- Tier 2: USER_ACCOUNT & ANNOUNCEMENT -->
+          <rect x="260" y="68" width="190" height="52" rx="8" fill="#ffffff" stroke="#0f172a" stroke-width="1.8"/>
+          <text x="355" y="90" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">USER_ACCOUNT</text>
+          <text x="355" y="109" text-anchor="middle" font-size="11" fill="#475569">PK: user_id | FK: unit_id</text>
+
+          <rect x="515" y="68" width="175" height="52" rx="8" fill="#ffffff" stroke="#475569" stroke-width="1.5"/>
+          <text x="602" y="90" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">ANNOUNCEMENT</text>
+          <text x="602" y="109" text-anchor="middle" font-size="11" fill="#475569">PK: announcement_id</text>
+
+          <!-- Tier 3: User Subtypes + AUTH_TOKEN -->
+          <rect x="30" y="180" width="155" height="52" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="1.6"/>
+          <text x="107" y="202" text-anchor="middle" font-size="12.5" font-weight="700" fill="#065f46">CUSTODIAN</text>
+          <text x="107" y="220" text-anchor="middle" font-size="10.5" fill="#475569">PK/FK: user_id</text>
+
+          <rect x="205" y="180" width="170" height="52" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="1.6"/>
+          <text x="290" y="202" text-anchor="middle" font-size="12.5" font-weight="700" fill="#065f46">EQUIPMENT_MANAGER</text>
+          <text x="290" y="220" text-anchor="middle" font-size="10.5" fill="#475569">PK/FK: user_id</text>
+
+          <rect x="395" y="180" width="155" height="52" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="1.6"/>
+          <text x="472" y="202" text-anchor="middle" font-size="12.5" font-weight="700" fill="#065f46">SCRAP_HANDLER</text>
+          <text x="472" y="220" text-anchor="middle" font-size="10.5" fill="#475569">PK/FK: user_id</text>
+
+          <rect x="570" y="180" width="145" height="52" rx="8" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5"/>
+          <text x="642" y="202" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0f172a">AUTH_TOKEN</text>
+          <text x="642" y="220" text-anchor="middle" font-size="10.5" fill="#475569">PK: token_hash</text>
+
+          <!-- Tier 4: EQUIPMENT -->
+          <rect x="120" y="305" width="210" height="58" rx="8" fill="#fffbeb" stroke="#d97706" stroke-width="2"/>
+          <text x="225" y="328" text-anchor="middle" font-size="13.5" font-weight="700" fill="#92400e">EQUIPMENT（設備主檔）</text>
+          <text x="225" y="348" text-anchor="middle" font-size="11" fill="#475569">PK: property_id | FK: custodian_id, unit_id</text>
+
+          <!-- Tier 5: Equipment Dependents + Audit -->
+          <rect x="20" y="438" width="195" height="56" rx="8" fill="#ffffff" stroke="#1d4ed8" stroke-width="1.6" stroke-dasharray="4,2"/>
+          <text x="117" y="460" text-anchor="middle" font-size="12" font-weight="700" fill="#1e3a8a">EQUIPMENT_CHANGE_LOG</text>
+          <text x="117" y="479" text-anchor="middle" font-size="10.5" fill="#475569">弱個體 PK: (property_id, change_seq)</text>
+
+          <rect x="235" y="438" width="190" height="56" rx="8" fill="#ffffff" stroke="#1d4ed8" stroke-width="1.6"/>
+          <text x="330" y="460" text-anchor="middle" font-size="12" font-weight="700" fill="#1e3a8a">EQUIPMENT_MAINTENANCE</text>
+          <text x="330" y="479" text-anchor="middle" font-size="10.5" fill="#475569">PK: repair_id</text>
+
+          <rect x="455" y="438" width="205" height="56" rx="8" fill="#fef2f2" stroke="#dc2626" stroke-width="1.6"/>
+          <text x="557" y="460" text-anchor="middle" font-size="12" font-weight="700" fill="#991b1b">SCRAP_APPLICATION</text>
+          <text x="557" y="479" text-anchor="middle" font-size="10.5" fill="#475569">PK: application_id（保留快照）</text>
+
+          <rect x="740" y="305" width="190" height="58" rx="8" fill="#ffffff" stroke="#1d4ed8" stroke-width="1.6"/>
+          <text x="835" y="328" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1e3a8a">AUDIT_RECORD</text>
+          <text x="835" y="348" text-anchor="middle" font-size="10.5" fill="#475569">PK: audit_id | UQ(task_id, property_id)</text>
+
+          <rect x="740" y="438" width="190" height="56" rx="8" fill="#ffffff" stroke="#1d4ed8" stroke-width="1.6" stroke-dasharray="4,2"/>
+          <text x="835" y="460" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1e3a8a">DEFECT_ITEM</text>
+          <text x="835" y="479" text-anchor="middle" font-size="10.5" fill="#475569">弱個體 PK: (audit_id, defect_seq)</text>
+
+          <!-- Arrows -->
+          <!-- UNIT -> USER_ACCOUNT (RESTRICT) -->
+          <path d="M180,94 L256,94" stroke="#dc2626" stroke-width="1.8" fill="none" marker-end="url(#arr-restrict)"/>
+          <text x="218" y="87" text-anchor="middle" font-size="10" fill="#dc2626">RESTRICT</text>
+
+          <!-- UNIT -> EQUIPMENT (RESTRICT) -->
+          <path d="M60,120 L60,334 L116,334" stroke="#dc2626" stroke-width="1.8" fill="none" marker-end="url(#arr-restrict)"/>
+          <text x="28" y="275" font-size="10" fill="#dc2626">RESTRICT</text>
+
+          <!-- USER_ACCOUNT -> ANNOUNCEMENT (RESTRICT) -->
+          <path d="M450,94 L511,94" stroke="#dc2626" stroke-width="1.8" fill="none" marker-end="url(#arr-restrict)"/>
+          <text x="480" y="87" text-anchor="middle" font-size="10" fill="#dc2626">RESTRICT</text>
+
+          <!-- USER_ACCOUNT -> 3 Subtypes & AUTH_TOKEN (CASCADE) -->
+          <path d="M355,120 L355,148 L107,148 L107,176" stroke="#1d4ed8" stroke-width="1.8" fill="none" marker-end="url(#arr-cascade)"/>
+          <path d="M355,148 L290,148 L290,176" stroke="#1d4ed8" stroke-width="1.8" fill="none" marker-end="url(#arr-cascade)"/>
+          <path d="M355,148 L472,148 L472,176" stroke="#1d4ed8" stroke-width="1.8" fill="none" marker-end="url(#arr-cascade)"/>
+          <path d="M355,148 L642,148 L642,176" stroke="#1d4ed8" stroke-width="1.8" fill="none" marker-end="url(#arr-cascade)"/>
+          <text x="365" y="142" font-size="10" fill="#1d4ed8" font-weight="600">CASCADE（帳號刪除連鎖清除子角色與 Token）</text>
+
+          <!-- CUSTODIAN -> EQUIPMENT (RESTRICT) -->
+          <path d="M135,232 L135,270 L185,270 L185,301" stroke="#dc2626" stroke-width="1.8" fill="none" marker-end="url(#arr-restrict)"/>
+          <text x="195" y="274" font-size="10" fill="#dc2626">RESTRICT</text>
+
+          <!-- CUSTODIAN -> SCRAP_APPLICATION (RESTRICT) -->
+          <path d="M107,232 L107,285 L520,285 L520,434" stroke="#dc2626" stroke-width="1.5" fill="none" marker-end="url(#arr-restrict)"/>
+          <text x="415" y="280" font-size="10" fill="#dc2626">applicant_id (RESTRICT)</text>
+
+          <!-- SCRAP_HANDLER -> SCRAP_APPLICATION (SET NULL) -->
+          <path d="M510,232 L510,260 L585,260 L585,434" stroke="#d97706" stroke-width="1.6" stroke-dasharray="5,3" fill="none" marker-end="url(#arr-setnull)"/>
+          <text x="592" y="385" font-size="10" fill="#b45309">reviewer_id (SET NULL)</text>
+
+          <!-- EQUIPMENT_MANAGER -> AUDIT_RECORD (SET NULL) -->
+          <path d="M290,232 L290,250 L795,250 L795,301" stroke="#d97706" stroke-width="1.6" stroke-dasharray="5,3" fill="none" marker-end="url(#arr-setnull)"/>
+          <text x="670" y="245" font-size="10" fill="#b45309">inspector_id (SET NULL)</text>
+
+          <!-- INSPECTION_TASK -> AUDIT_RECORD (CASCADE) -->
+          <path d="M835,120 L835,301" stroke="#1d4ed8" stroke-width="1.8" fill="none" marker-end="url(#arr-cascade)"/>
+          <text x="843" y="215" font-size="10" fill="#1d4ed8">CASCADE</text>
+
+          <!-- EQUIPMENT -> CHANGE_LOG (CASCADE) -->
+          <path d="M175,363 L175,398 L117,398 L117,434" stroke="#1d4ed8" stroke-width="1.8" fill="none" marker-end="url(#arr-cascade)"/>
+          <text x="115" y="392" font-size="10" fill="#1d4ed8">CASCADE</text>
+
+          <!-- EQUIPMENT -> MAINTENANCE (CASCADE) -->
+          <path d="M225,363 L225,398 L330,398 L330,434" stroke="#1d4ed8" stroke-width="1.8" fill="none" marker-end="url(#arr-cascade)"/>
+          <text x="275" y="392" font-size="10" fill="#1d4ed8">CASCADE</text>
+
+          <!-- EQUIPMENT -> SCRAP_APPLICATION (SET NULL) -->
+          <path d="M285,363 L285,382 L495,382 L495,434" stroke="#d97706" stroke-width="1.6" stroke-dasharray="5,3" fill="none" marker-end="url(#arr-setnull)"/>
+          <text x="395" y="376" font-size="10" fill="#b45309">property_id (SET NULL)</text>
+
+          <!-- EQUIPMENT -> AUDIT_RECORD (CASCADE) -->
+          <path d="M330,334 L736,334" stroke="#1d4ed8" stroke-width="1.8" fill="none" marker-end="url(#arr-cascade)"/>
+          <text x="530" y="328" text-anchor="middle" font-size="10" fill="#1d4ed8">property_id (CASCADE)</text>
+
+          <!-- AUDIT_RECORD -> DEFECT_ITEM (CASCADE) -->
+          <path d="M835,363 L835,434" stroke="#1d4ed8" stroke-width="1.8" fill="none" marker-end="url(#arr-cascade)"/>
+          <text x="843" y="405" font-size="10" fill="#1d4ed8">CASCADE</text>
+
+          <!-- Footnote -->
+          <text x="20" y="535" font-size="11" fill="#64748b">註：虛線框代表弱個體（Weak Entity，複合主鍵相依於父表）；所有外鍵均設定 ON UPDATE CASCADE；DEFECT_ITEM.reporter_id 參照 USER_ACCOUNT（SET NULL）。</text>
+        </svg>
+      </div>
     </section>
 
     <section class="section">

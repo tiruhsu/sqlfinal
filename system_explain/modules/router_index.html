@@ -27,6 +27,90 @@
   <div class="flow-step"><span class="step-num">Step 3</span><span class="step-title">CORS 與解析</span><span class="step-desc">設定跨來源標頭、攔截 OPTIONS 204、解析路徑與 JSON Body。</span></div>
   <div class="flow-step"><span class="step-num">Step 4</span><span class="step-title">驗證與分派</span><span class="step-desc">驗證 Token/角色後呼叫 Stored Procedure 並回傳格式化 JSON。</span></div>
 </div>
+      <div class="svg-diagram-box">
+        <svg viewBox="0 0 920 350" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="public/index.php HTTP Method 與路徑分派流程圖">
+          <defs>
+            <marker id="arr-rt" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+            </marker>
+            <marker id="arr-rt-err" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626"/>
+            </marker>
+          </defs>
+          <!-- 入口與前置 -->
+          <rect x="20" y="24" width="150" height="54" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.6"/>
+          <text x="95" y="47" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1e3a8a">public/index.php</text>
+          <text x="95" y="65" text-anchor="middle" font-size="11" fill="#475569">CORS 標頭與路徑解析</text>
+
+          <polygon points="275,18 345,51 275,84 205,51" fill="#fffbeb" stroke="#d97706" stroke-width="1.5"/>
+          <text x="275" y="48" text-anchor="middle" font-size="11.5" font-weight="700" fill="#92400e">OPTIONS?</text>
+          <text x="275" y="63" text-anchor="middle" font-size="10" fill="#92400e">/health?</text>
+
+          <rect x="208" y="114" width="134" height="44" rx="6" fill="#ecfdf5" stroke="#059669" stroke-width="1.4"/>
+          <text x="275" y="133" text-anchor="middle" font-size="11.5" font-weight="700" fill="#065f46">204 / 200 / 503</text>
+          <text x="275" y="149" text-anchor="middle" font-size="10.5" fill="#047857">免驗證快速回應</text>
+
+          <rect x="390" y="24" width="160" height="54" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.6"/>
+          <text x="470" y="47" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1e3a8a">路由分派器</text>
+          <text x="470" y="65" text-anchor="middle" font-size="11" fill="#475569">$method + $path 比對</text>
+
+          <line x1="170" y1="51" x2="203" y2="51" stroke="#475569" stroke-width="1.5" marker-end="url(#arr-rt)"/>
+          <line x1="275" y1="84" x2="275" y2="112" stroke="#059669" stroke-width="1.5" marker-end="url(#arr-rt)"/>
+          <line x1="345" y1="51" x2="388" y2="51" stroke="#475569" stroke-width="1.5" marker-end="url(#arr-rt)"/>
+
+          <!-- 六大業務群組 -->
+          <rect x="20" y="196" width="134" height="68" rx="7" fill="#f8fafc" stroke="#2563eb" stroke-width="1.4"/>
+          <text x="87" y="218" text-anchor="middle" font-size="12" font-weight="700" fill="#1e3a8a">Auth &amp; Me</text>
+          <text x="87" y="235" text-anchor="middle" font-size="10.5" fill="#475569">/api/auth/*</text>
+          <text x="87" y="251" text-anchor="middle" font-size="10.5" fill="#475569">/api/me*</text>
+
+          <rect x="168" y="196" width="134" height="68" rx="7" fill="#f8fafc" stroke="#2563eb" stroke-width="1.4"/>
+          <text x="235" y="218" text-anchor="middle" font-size="12" font-weight="700" fill="#1e3a8a">Admin &amp; 儀表板</text>
+          <text x="235" y="235" text-anchor="middle" font-size="10.5" fill="#475569">/api/admin/*</text>
+          <text x="235" y="251" text-anchor="middle" font-size="10.5" fill="#475569">/api/dashboard</text>
+
+          <rect x="316" y="196" width="138" height="68" rx="7" fill="#f8fafc" stroke="#2563eb" stroke-width="1.4"/>
+          <text x="385" y="218" text-anchor="middle" font-size="12" font-weight="700" fill="#1e3a8a">Equipment 設備</text>
+          <text x="385" y="235" text-anchor="middle" font-size="10.5" fill="#475569">/api/equipment*</text>
+          <text x="385" y="251" text-anchor="middle" font-size="10.5" fill="#475569">保管人 / 維修紀錄</text>
+
+          <rect x="468" y="196" width="138" height="68" rx="7" fill="#f8fafc" stroke="#2563eb" stroke-width="1.4"/>
+          <text x="537" y="218" text-anchor="middle" font-size="12" font-weight="700" fill="#1e3a8a">Inspection 抽查</text>
+          <text x="537" y="235" text-anchor="middle" font-size="10.5" fill="#475569">/api/inspection/*</text>
+          <text x="537" y="251" text-anchor="middle" font-size="10.5" fill="#475569">任務 / 缺失 / 複查</text>
+
+          <rect x="620" y="196" width="132" height="68" rx="7" fill="#f8fafc" stroke="#2563eb" stroke-width="1.4"/>
+          <text x="686" y="218" text-anchor="middle" font-size="12" font-weight="700" fill="#1e3a8a">Scrap 報廢</text>
+          <text x="686" y="235" text-anchor="middle" font-size="10.5" fill="#475569">/api/scrap*</text>
+          <text x="686" y="251" text-anchor="middle" font-size="10.5" fill="#475569">申請 / 審查 / 結案</text>
+
+          <rect x="766" y="196" width="136" height="68" rx="7" fill="#f8fafc" stroke="#2563eb" stroke-width="1.4"/>
+          <text x="834" y="218" text-anchor="middle" font-size="12" font-weight="700" fill="#1e3a8a">Announcement</text>
+          <text x="834" y="235" text-anchor="middle" font-size="10.5" fill="#475569">/api/announcements*</text>
+          <text x="834" y="251" text-anchor="middle" font-size="10.5" fill="#475569">公告 CRUD</text>
+
+          <!-- 分派匯流排 -->
+          <path d="M 470 78 L 470 174 M 87 174 L 834 174" fill="none" stroke="#475569" stroke-width="1.5"/>
+          <line x1="87" y1="174" x2="87" y2="194" stroke="#475569" stroke-width="1.5" marker-end="url(#arr-rt)"/>
+          <line x1="235" y1="174" x2="235" y2="194" stroke="#475569" stroke-width="1.5" marker-end="url(#arr-rt)"/>
+          <line x1="385" y1="174" x2="385" y2="194" stroke="#475569" stroke-width="1.5" marker-end="url(#arr-rt)"/>
+          <line x1="537" y1="174" x2="537" y2="194" stroke="#475569" stroke-width="1.5" marker-end="url(#arr-rt)"/>
+          <line x1="686" y1="174" x2="686" y2="194" stroke="#475569" stroke-width="1.5" marker-end="url(#arr-rt)"/>
+          <line x1="834" y1="174" x2="834" y2="194" stroke="#475569" stroke-width="1.5" marker-end="url(#arr-rt)"/>
+
+          <!-- 404 / 例外出口 -->
+          <rect x="630" y="24" width="272" height="54" rx="8" fill="#fef2f2" stroke="#dc2626" stroke-width="1.5"/>
+          <text x="766" y="47" text-anchor="middle" font-size="12" font-weight="700" fill="#991b1b">未命中路徑 / PDOException</text>
+          <text x="766" y="65" text-anchor="middle" font-size="11" fill="#b91c1c">404 查無端點 或 handle_pdo_exception()</text>
+          <line x1="550" y1="51" x2="628" y2="51" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arr-rt-err)"/>
+
+          <!-- 底部回傳 -->
+          <rect x="240" y="294" width="440" height="40" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="1.5"/>
+          <text x="460" y="319" text-anchor="middle" font-size="12.5" font-weight="700" fill="#065f46">呼叫 MySQL Stored Procedure → format_*_row() → json_response(200 / 201)</text>
+          <line x1="460" y1="264" x2="460" y2="292" stroke="#059669" stroke-width="1.6" marker-end="url(#arr-rt)"/>
+        </svg>
+        <div class="svg-caption">圖：public/index.php 前端控制器 HTTP Method 與路徑分派架構（涵蓋 Auth/Admin/Equipment/Inspection/Scrap/Announcement 六大群組與 404/例外處理）</div>
+      </div>
       <h3>核心技術</h3>
       <div class="pills">
   <a class="pill" href="../tech.html#apache-htaccess">Apache .htaccess 重寫</a>

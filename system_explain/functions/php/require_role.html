@@ -20,54 +20,129 @@
 
     <section class="section">
       <h2>呼叫鏈與技術標籤</h2>
-      <div class="call-chain"><span>Admin / Inspection / Scrap / Announcement 路由</span> <span class="arrow">→</span> <span>require_authenticated_user()</span> <span class="arrow">→</span> <span>require_role($user, ...$roles)</span> <span class="arrow">→</span> <span>json_error(&#x27;權限不足&#x27;, 403)</span></div>
+      <div class="call-chain"><span>require_authenticated_user()</span> <span class="arrow">→</span> <span>require_role($user, ...$roles)</span> <span class="arrow">→</span> <span>通過繼續 / 失敗 403</span></div>
       <h3>相關關鍵技術</h3>
       <div class="pills">
-  <a class="pill" href="../../tech.html#sha256-token">SHA-256 Token 雜湊</a>
+  <a class="pill" href="../../tech.html#signal-45000">SQLSTATE 45000 錯誤碼</a>
 </div>
     </section>
 
     <section class="section">
-      <h2>執行流程</h2>
-      <div class="flow-strip">
-  <div class="flow-step"><span class="step-num">Step 1</span><span class="step-title">建立角色旗標對照表</span><span class="step-desc">將 custodian、manager、handler 對應至 $user 的三個布林欄位。</span></div>
-  <div class="flow-step"><span class="step-num">Step 2</span><span class="step-title">逐一比對允許角色</span><span class="step-desc">只要使用者具備傳入的任一角色，立即 return 放行。</span></div>
-  <div class="flow-step"><span class="step-num">Step 3</span><span class="step-title">拒絕存取</span><span class="step-desc">所有指定角色皆不符合時，呼叫 json_error(&#x27;權限不足&#x27;, 403)。</span></div>
+      <h2>分支決策流程圖</h2>
+      <div class="svg-diagram-box">
+  <svg viewBox="0 0 920 270" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="require_role() 角色權限檢查流程圖">
+    <defs>
+      <marker id="arr-reqrole" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+      </marker>
+      <marker id="arr-reqrole-err" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626"/>
+      </marker>
+      <marker id="arr-reqrole-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669"/>
+      </marker>
+    </defs>
+    <!-- Start -->
+    <rect x="14" y="42" width="118" height="58" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.6"/>
+    <text x="73" y="66" text-anchor="middle" font-size="12" font-weight="700" fill="#1e3a8a">呼叫 require_role()</text>
+    <text x="73" y="85" text-anchor="middle" font-size="10.5" fill="#475569">傳入 $user 與角色清單</text>
+
+    <!-- Step 1 -->
+    <rect x="156" y="42" width="128" height="58" rx="8" fill="#f8fafc" stroke="#475569" stroke-width="1.5"/>
+    <text x="220" y="66" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">建立角色對照表</text>
+    <text x="220" y="85" text-anchor="middle" font-size="10.5" fill="#475569">custodian/manager/handler</text>
+
+    <!-- Decision 1 -->
+    <polygon points="370,30 436,71 370,112 304,71" fill="#fffbeb" stroke="#d97706" stroke-width="1.6"/>
+    <text x="370" y="67" text-anchor="middle" font-size="11.5" font-weight="700" fill="#92400e">遍歷 $roles</text>
+    <text x="370" y="83" text-anchor="middle" font-size="10" fill="#92400e">是否有下一個角色?</text>
+
+    <!-- Error 1 -->
+    <rect x="292" y="182" width="156" height="56" rx="8" fill="#fef2f2" stroke="#dc2626" stroke-width="1.5"/>
+    <text x="370" y="205" text-anchor="middle" font-size="11.5" font-weight="700" fill="#991b1b">json_error 403</text>
+    <text x="370" y="223" text-anchor="middle" font-size="10.5" fill="#b91c1c">回傳「權限不足」並 exit</text>
+
+    <!-- Step 2 -->
+    <rect x="470" y="42" width="134" height="58" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+    <text x="537" y="66" text-anchor="middle" font-size="12" font-weight="700" fill="#1e3a8a">檢查 $map[$role]</text>
+    <text x="537" y="85" text-anchor="middle" font-size="10.5" fill="#475569">是否為 true</text>
+
+    <!-- Decision 2 -->
+    <polygon points="690,30 756,71 690,112 624,71" fill="#fffbeb" stroke="#d97706" stroke-width="1.6"/>
+    <text x="690" y="67" text-anchor="middle" font-size="11.5" font-weight="700" fill="#92400e">符合任一角色?</text>
+    <text x="690" y="83" text-anchor="middle" font-size="10" fill="#92400e">OR 邏輯成立</text>
+
+    <!-- Error 2 -->
+    <rect x="612" y="182" width="156" height="56" rx="8" fill="#fef2f2" stroke="#dc2626" stroke-width="1.5"/>
+    <text x="690" y="205" text-anchor="middle" font-size="11.5" font-weight="700" fill="#991b1b">繼續檢查下一角色</text>
+    <text x="690" y="223" text-anchor="middle" font-size="10.5" fill="#b91c1c">迴圈結束→403</text>
+
+    <!-- Happy Path -->
+    <rect x="786" y="42" width="120" height="58" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="1.6"/>
+    <text x="846" y="66" text-anchor="middle" font-size="12" font-weight="700" fill="#065f46">return (void)</text>
+    <text x="846" y="85" text-anchor="middle" font-size="10.5" fill="#047857">放行進入業務邏輯</text>
+
+    <!-- Arrows -->
+    <line x1="132" y1="71" x2="154" y2="71" stroke="#475569" stroke-width="1.5" marker-end="url(#arr-reqrole)"/>
+    <line x1="284" y1="71" x2="302" y2="71" stroke="#475569" stroke-width="1.5" marker-end="url(#arr-reqrole)"/>
+    <line x1="436" y1="71" x2="468" y2="71" stroke="#059669" stroke-width="1.5" marker-end="url(#arr-reqrole-ok)"/>
+    <text x="452" y="62" text-anchor="middle" font-size="10" fill="#047857">是（逐一檢查）</text>
+    <line x1="370" y1="112" x2="370" y2="180" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arr-reqrole-err)"/>
+    <text x="378" y="150" font-size="10.5" fill="#b91c1c">否（清單皆不符）</text>
+
+    <line x1="604" y1="71" x2="622" y2="71" stroke="#475569" stroke-width="1.5" marker-end="url(#arr-reqrole)"/>
+    <line x1="756" y1="71" x2="784" y2="71" stroke="#059669" stroke-width="1.5" marker-end="url(#arr-reqrole-ok)"/>
+    <text x="770" y="62" text-anchor="middle" font-size="10" fill="#047857">是（立即放行）</text>
+    <line x1="690" y1="112" x2="690" y2="180" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arr-reqrole-err)"/>
+    <text x="698" y="150" font-size="10.5" fill="#b91c1c">否</text>
+  </svg>
+  <div class="svg-caption">圖：require_role() 將使用者布林旗標映射為角色表，逐一比對允許角色（OR 邏輯），皆不符合則回傳 403</div>
 </div>
     </section>
 
     <section class="section">
-      <h2>輸入參數</h2>
+      <h2>輸入參數規格</h2>
       <table>
   <thead>
     <tr>
-      <th>參數 / 來源</th>
-      <th>型別 / 格式</th>
-      <th>說明</th>
+      <th>參數名稱</th>
+      <th>方向／來源</th>
+      <th>型別</th>
+      <th>必填與驗證規則</th>
+      <th>完整中文說明</th>
+      <th>範例值</th>
     </tr>
   </thead>
   <tbody>
     <tr>
       <td><code>$user</code></td>
+      <td>函式參數（IN）</td>
       <td><code>array&lt;string, mixed&gt;</code></td>
-      <td>由 <code>require_authenticated_user()</code> 回傳的使用者陣列。</td>
+      <td>必填；須包含 <code>is_custodian</code>、<code>is_manager</code>、<code>is_handler</code> 鍵</td>
+      <td>由 <code>require_authenticated_user()</code> 回傳的正規化使用者陣列。</td>
+      <td><code>['user_id' =&gt; 2, 'is_manager' =&gt; true, ...]</code></td>
     </tr>
     <tr>
       <td><code>...$roles</code></td>
-      <td><code>string</code>（可變參數）</td>
-      <td>允許的角色名稱，可傳入 <code>'custodian'</code>、<code>'manager'</code>、<code>'handler'</code>，例如公告維護傳入 <code>('manager', 'handler')</code>。</td>
+      <td>可變參數（IN）</td>
+      <td><code>string</code>（可多個）</td>
+      <td>必填；允許值為 <code>'custodian'</code>、<code>'manager'</code>、<code>'handler'</code></td>
+      <td>允許存取該端點的角色清單，採 OR 條件（具備其一即可）。</td>
+      <td><code>'manager', 'handler'</code></td>
     </tr>
   </tbody>
 </table>
     </section>
 
     <section class="section">
-      <h2>輸出結果</h2>
+      <h2>輸出結果與副作用</h2>
+      <h3>回傳欄位拆解</h3>
       <table>
   <thead>
     <tr>
-      <th>輸出項目</th>
-      <th>型別 / 狀態碼</th>
+      <th>欄位／輸出項目</th>
+      <th>型別</th>
+      <th>可能值／格式</th>
       <th>說明</th>
     </tr>
   </thead>
@@ -75,27 +150,33 @@
     <tr>
       <td>回傳值</td>
       <td><code>void</code></td>
-      <td>通過驗證時正常返回；未通過則終止執行。</td>
+      <td>無回傳值</td>
+      <td>權限通過時正常返回；權限不足時不會返回，直接終止請求。</td>
     </tr>
   </tbody>
 </table>
-    </section>
+      <h3>具體回傳範例</h3>
+      <pre class="code"><code>// 通過時：無回傳值，繼續執行路由
+require_role($user, &#x27;manager&#x27;, &#x27;handler&#x27;);
 
-    <section class="section">
-      <h2>錯誤處理與狀態碼</h2>
+// 失敗時（HTTP 403 Forbidden）：
+{
+  &quot;detail&quot;: &quot;權限不足&quot;
+}</code></pre>
+      <h3>資料庫與 HTTP 副作用</h3>
       <table>
   <thead>
     <tr>
-      <th>錯誤 / 狀態碼</th>
-      <th>觸發條件</th>
-      <th>處理方式</th>
+      <th>對象（DB / HTTP / 記憶體）</th>
+      <th>操作類型</th>
+      <th>具體影響與狀態碼</th>
     </tr>
   </thead>
   <tbody>
     <tr>
-      <td><code>403 Forbidden</code></td>
-      <td>不具備任何指定角色</td>
-      <td>回傳 <code>{"detail": "權限不足"}</code>。</td>
+      <td>HTTP 回應（失敗時）</td>
+      <td>呼叫 <code>json_error('權限不足', 403)</code></td>
+      <td>輸出 HTTP 403 JSON 並以 <code>exit</code> 立即結束程式執行。</td>
     </tr>
   </tbody>
 </table>
@@ -119,7 +200,7 @@
 }
 </code></pre>
       <h3>設計重點</h3>
-      <p>PHP 層的 <code>require_role()</code> 提供快速防線，所有核心 Stored Procedure 內部亦會再次驗證角色，落實雙層縱深防禦。</p>
+      <p>支援 PHP 8 可變參數 <code>string ...$roles</code>，使公告管理等跨角色端點能以單行 <code>require_role($user, 'manager', 'handler')</code> 清楚表達 OR 權限語意。</p>
     </section>
 
     <nav class="prev-next" aria-label="頁面導覽">  <a class="prev" href="./require_authenticated_user.html"><span class="dir">← 上一篇</span><span class="title">require_authenticated_user()</span></a>  <a class="next" href="./require_authenticated_custodian.html"><span class="dir">下一篇 →</span><span class="title">require_authenticated_custodian()</span></a></nav>

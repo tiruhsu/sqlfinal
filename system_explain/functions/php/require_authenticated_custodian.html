@@ -20,7 +20,7 @@
 
     <section class="section">
       <h2>呼叫鏈與技術標籤</h2>
-      <div class="call-chain"><span>Equipment / Maintenance / Scrap Apply / Defect Report 路由</span> <span class="arrow">→</span> <span>require_authenticated_custodian($pdo)</span> <span class="arrow">→</span> <span>require_authenticated_user($pdo)</span> <span class="arrow">→</span> <span>檢查 is_custodian</span></div>
+      <div class="call-chain"><span>設備 / 維修 / 報廢申請路由</span> <span class="arrow">→</span> <span>require_authenticated_custodian($pdo)</span> <span class="arrow">→</span> <span>require_authenticated_user($pdo)</span> <span class="arrow">→</span> <span>檢查 is_custodian</span></div>
       <h3>相關關鍵技術</h3>
       <div class="pills">
   <a class="pill" href="../../tech.html#sha256-token">SHA-256 Token 雜湊</a>
@@ -28,41 +28,121 @@
     </section>
 
     <section class="section">
-      <h2>執行流程</h2>
-      <div class="flow-strip">
-  <div class="flow-step"><span class="step-num">Step 1</span><span class="step-title">驗證登入身分</span><span class="step-desc">呼叫 require_authenticated_user($pdo) 取得使用者資料。</span></div>
-  <div class="flow-step"><span class="step-num">Step 2</span><span class="step-title">檢查保管人旗標</span><span class="step-desc">若 empty($user[&#x27;is_custodian&#x27;])，回傳 403 並說明缺少 CUSTODIAN 權限。</span></div>
-  <div class="flow-step"><span class="step-num">Step 3</span><span class="step-title">回傳使用者</span><span class="step-desc">驗證通過後回傳完整使用者陣列。</span></div>
+      <h2>分支決策流程圖</h2>
+      <div class="svg-diagram-box">
+  <svg viewBox="0 0 920 270" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="require_authenticated_custodian() 複合守衛流程圖">
+    <defs>
+      <marker id="arr-reqcust" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+      </marker>
+      <marker id="arr-reqcust-err" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626"/>
+      </marker>
+      <marker id="arr-reqcust-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669"/>
+      </marker>
+    </defs>
+    <!-- Start -->
+    <rect x="14" y="42" width="118" height="58" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.6"/>
+    <text x="73" y="66" text-anchor="middle" font-size="12" font-weight="700" fill="#1e3a8a">呼叫保管人守衛</text>
+    <text x="73" y="85" text-anchor="middle" font-size="10.5" fill="#475569">傳入 $pdo</text>
+
+    <!-- Step 1 -->
+    <rect x="156" y="42" width="128" height="58" rx="8" fill="#f8fafc" stroke="#475569" stroke-width="1.5"/>
+    <text x="220" y="66" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">require_authenticated_user</text>
+    <text x="220" y="85" text-anchor="middle" font-size="10.5" fill="#475569">驗證 Token / X-User-Id</text>
+
+    <!-- Decision 1 -->
+    <polygon points="370,30 436,71 370,112 304,71" fill="#fffbeb" stroke="#d97706" stroke-width="1.6"/>
+    <text x="370" y="67" text-anchor="middle" font-size="11.5" font-weight="700" fill="#92400e">已登入且啟用?</text>
+    <text x="370" y="83" text-anchor="middle" font-size="10" fill="#92400e">取得 $user 陣列</text>
+
+    <!-- Error 1 -->
+    <rect x="292" y="182" width="156" height="56" rx="8" fill="#fef2f2" stroke="#dc2626" stroke-width="1.5"/>
+    <text x="370" y="205" text-anchor="middle" font-size="11.5" font-weight="700" fill="#991b1b">json_error 401</text>
+    <text x="370" y="223" text-anchor="middle" font-size="10.5" fill="#b91c1c">請先登入 / Token 無效</text>
+
+    <!-- Step 2 -->
+    <rect x="470" y="42" width="134" height="58" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+    <text x="537" y="66" text-anchor="middle" font-size="12" font-weight="700" fill="#1e3a8a">讀取 is_custodian</text>
+    <text x="537" y="85" text-anchor="middle" font-size="10.5" fill="#475569">檢查保管人旗標</text>
+
+    <!-- Decision 2 -->
+    <polygon points="690,30 756,71 690,112 624,71" fill="#fffbeb" stroke="#d97706" stroke-width="1.6"/>
+    <text x="690" y="67" text-anchor="middle" font-size="11.5" font-weight="700" fill="#92400e">具備保管人角色?</text>
+    <text x="690" y="83" text-anchor="middle" font-size="10" fill="#92400e">!empty($user[&#x27;is_custodian&#x27;])</text>
+
+    <!-- Error 2 -->
+    <rect x="612" y="182" width="156" height="56" rx="8" fill="#fef2f2" stroke="#dc2626" stroke-width="1.5"/>
+    <text x="690" y="205" text-anchor="middle" font-size="11.5" font-weight="700" fill="#991b1b">json_error 403</text>
+    <text x="690" y="223" text-anchor="middle" font-size="10.5" fill="#b91c1c">不具備 CUSTODIAN 權限</text>
+
+    <!-- Happy Path -->
+    <rect x="786" y="42" width="120" height="58" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="1.6"/>
+    <text x="846" y="66" text-anchor="middle" font-size="12" font-weight="700" fill="#065f46">回傳 $user 陣列</text>
+    <text x="846" y="85" text-anchor="middle" font-size="10.5" fill="#047857">供路由取 user_id</text>
+
+    <!-- Arrows -->
+    <line x1="132" y1="71" x2="154" y2="71" stroke="#475569" stroke-width="1.5" marker-end="url(#arr-reqcust)"/>
+    <line x1="284" y1="71" x2="302" y2="71" stroke="#475569" stroke-width="1.5" marker-end="url(#arr-reqcust)"/>
+    <line x1="436" y1="71" x2="468" y2="71" stroke="#059669" stroke-width="1.5" marker-end="url(#arr-reqcust-ok)"/>
+    <text x="452" y="62" text-anchor="middle" font-size="10" fill="#047857">是</text>
+    <line x1="370" y1="112" x2="370" y2="180" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arr-reqcust-err)"/>
+    <text x="378" y="150" font-size="10.5" fill="#b91c1c">否（401）</text>
+
+    <line x1="604" y1="71" x2="622" y2="71" stroke="#475569" stroke-width="1.5" marker-end="url(#arr-reqcust)"/>
+    <line x1="756" y1="71" x2="784" y2="71" stroke="#059669" stroke-width="1.5" marker-end="url(#arr-reqcust-ok)"/>
+    <text x="770" y="62" text-anchor="middle" font-size="10" fill="#047857">是（放行）</text>
+    <line x1="690" y1="112" x2="690" y2="180" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arr-reqcust-err)"/>
+    <text x="698" y="150" font-size="10.5" fill="#b91c1c">否（403）</text>
+  </svg>
+  <div class="svg-caption">圖：require_authenticated_custodian() 依序執行身分驗證（401）與財產保管人角色檢查（403）</div>
 </div>
     </section>
 
     <section class="section">
-      <h2>輸入參數</h2>
+      <h2>輸入參數規格</h2>
       <table>
   <thead>
     <tr>
-      <th>參數 / 來源</th>
-      <th>型別 / 格式</th>
-      <th>說明</th>
+      <th>參數名稱</th>
+      <th>方向／來源</th>
+      <th>型別</th>
+      <th>必填與驗證規則</th>
+      <th>完整中文說明</th>
+      <th>範例值</th>
     </tr>
   </thead>
   <tbody>
     <tr>
       <td><code>$pdo</code></td>
+      <td>函式參數（IN）</td>
       <td><code>PDO</code></td>
-      <td>資料庫 PDO 連線。</td>
+      <td>必填；有效 MySQL PDO 連線</td>
+      <td>轉交給 <code>require_authenticated_user($pdo)</code> 執行資料庫 Token 解析。</td>
+      <td><code>get_pdo()</code></td>
+    </tr>
+    <tr>
+      <td><code>Authorization</code> / <code>X-User-Id</code></td>
+      <td>HTTP Header（間接）</td>
+      <td>string</td>
+      <td>同 <code>require_authenticated_user()</code></td>
+      <td>由底層身分驗證函式讀取之認證標頭。</td>
+      <td><code>Bearer 4e8b...91a2</code></td>
     </tr>
   </tbody>
 </table>
     </section>
 
     <section class="section">
-      <h2>輸出結果</h2>
+      <h2>輸出結果與副作用</h2>
+      <h3>回傳欄位拆解</h3>
       <table>
   <thead>
     <tr>
-      <th>輸出項目</th>
-      <th>型別 / 狀態碼</th>
+      <th>欄位／輸出項目</th>
+      <th>型別</th>
+      <th>可能值／格式</th>
       <th>說明</th>
     </tr>
   </thead>
@@ -70,32 +150,36 @@
     <tr>
       <td>回傳值</td>
       <td><code>array&lt;string, mixed&gt;</code></td>
-      <td>已確認具備保管人身分的使用者資料陣列。</td>
+      <td>正規化使用者物件</td>
+      <td>與 <code>format_user_row()</code> 格式相同，且保證 <code>is_custodian === true</code>。</td>
     </tr>
   </tbody>
 </table>
-    </section>
-
-    <section class="section">
-      <h2>錯誤處理與狀態碼</h2>
+      <h3>具體回傳範例</h3>
+      <pre class="code"><code>// 成功時回傳 $user 陣列（is_custodian 保證為 true）
+// 失敗時（HTTP 403 Forbidden）：
+{
+  &quot;detail&quot;: &quot;此帳號不具備財產保管人（CUSTODIAN）角色權限&quot;
+}</code></pre>
+      <h3>資料庫與 HTTP 副作用</h3>
       <table>
   <thead>
     <tr>
-      <th>錯誤 / 狀態碼</th>
-      <th>觸發條件</th>
-      <th>處理方式</th>
+      <th>對象（DB / HTTP / 記憶體）</th>
+      <th>操作類型</th>
+      <th>具體影響與狀態碼</th>
     </tr>
   </thead>
   <tbody>
     <tr>
-      <td><code>401 Unauthorized</code></td>
-      <td>未登入或 Token 無效</td>
-      <td>由內部 <code>require_authenticated_user()</code> 拋出。</td>
+      <td>MySQL 查詢（間接）</td>
+      <td>透過 <code>require_authenticated_user()</code> 呼叫 SP</td>
+      <td>驗證 Token 或使用者帳號狀態。</td>
     </tr>
     <tr>
-      <td><code>403 Forbidden</code></td>
-      <td>非財產保管人</td>
-      <td>回傳 <code>{"detail": "此帳號不具備財產保管人（CUSTODIAN）角色權限"}</code>。</td>
+      <td>HTTP 回應（失敗時）</td>
+      <td>HTTP 401 或 HTTP 403</td>
+      <td>未登入回傳 401；已登入但非保管人則輸出明確的 CUSTODIAN 權限不足訊息並終止。</td>
     </tr>
   </tbody>
 </table>
@@ -112,7 +196,7 @@
     return $user;
 }</code></pre>
       <h3>設計重點</h3>
-      <p>廣泛用於所有 <code>/api/equipment*</code>、<code>POST /api/scrap</code> 與 <code>POST /api/inspection/defects/{id}/{seq}/report</code> 端點。</p>
+      <p>專為設備查詢、設備異動、維修紀錄、缺失改善回報與報廢申請等保管人專屬路由設計，減少重複樣板碼並提供精確的中文錯誤提示。</p>
     </section>
 
     <nav class="prev-next" aria-label="頁面導覽">  <a class="prev" href="./require_role.html"><span class="dir">← 上一篇</span><span class="title">require_role()</span></a>  <a class="next" href="./json_response.html"><span class="dir">下一篇 →</span><span class="title">json_response() 與 json_error()</span></a></nav>
