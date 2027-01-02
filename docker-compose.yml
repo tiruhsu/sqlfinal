@@ -12,5 +12,22 @@ services:
     volumes:
       - mysql_data:/var/lib/mysql
 
+  web:
+    build: .
+    container_name: php-web
+    ports:
+      - "8000:80"
+    environment:
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_NAME: app_db
+      DB_USER: app_user
+      DB_PASSWORD: mysql
+      CORS_ORIGINS: "*"
+    volumes:
+      - .:/var/www/html
+    depends_on:
+      - db
+
 volumes:
   mysql_data:

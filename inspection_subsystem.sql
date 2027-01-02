@@ -268,8 +268,9 @@ SELECT t.`task_id`, t.`academic_year`, t.`start_date`, t.`end_date`,
 DELIMITER //
 
 
--- ---------- 共用：角色檢查（其他子系統也使用，已存在則保留原版） ----------
-CREATE PROCEDURE IF NOT EXISTS `sp_require_role`(IN p_user_id INT, IN p_role VARCHAR(20))
+-- ---------- 共用：角色檢查（其他子系統也使用） ----------
+DROP PROCEDURE IF EXISTS `sp_require_role`//
+CREATE PROCEDURE `sp_require_role`(IN p_user_id INT, IN p_role VARCHAR(20))
 BEGIN
     DECLARE v_ok BOOLEAN DEFAULT FALSE;
     DECLARE v_msg VARCHAR(128);

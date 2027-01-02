@@ -5,6 +5,10 @@ CREATE DATABASE IF NOT EXISTS `app_db`
     DEFAULT CHARACTER SET utf8mb4
     DEFAULT COLLATE utf8mb4_unicode_ci;
 
+ALTER DATABASE `app_db`
+    CHARACTER SET utf8mb4
+    COLLATE utf8mb4_unicode_ci;
+
 USE `app_db`;
 
 -- 依相依性反向刪除既有資料表（方便重複執行）

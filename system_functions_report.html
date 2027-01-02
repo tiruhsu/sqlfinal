@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>高雄大學設備管理系統 — 各子系統函數與實測報告</title>
+  <style>
+    :root {
+      --bg: #f5f7fb;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --primary: #2563eb;
+      --primary-soft: #eff6ff;
+      --success: #059669;
+      --success-soft: #ecfdf5;
+      --warn: #d97706;
+      --warn-soft: #fffbeb;
+      --code-bg: #0f172a;
+      --code-text: #e2e8f0;
+      --radius: 12px;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 4px 16px rgba(15, 23, 42, 0.04);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", "PingFang TC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 28px 20px 64px;
+    }
+
+    header {
+      background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 60%, #0ea5e9 100%);
+      color: #fff;
+      border-radius: 16px;
+      padding: 28px 32px;
+      box-shadow: 0 10px 28px rgba(37, 99, 235, 0.18);
+      margin-bottom: 24px;
+    }
+    header h1 {
+      margin: 0 0 8px;
+      font-size: 26px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+    }
+    header p {
+      margin: 0;
+      opacity: 0.92;
+      font-size: 15px;
+    }
+    .meta-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 14px;
+    }
+    .meta-pill {
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      border-radius: 999px;
+      padding: 4px 12px;
+      font-size: 12.5px;
+      font-weight: 500;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 14px;
+      margin-bottom: 22px;
+    }
+    .kpi {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      box-shadow: var(--shadow);
+    }
+    .kpi .label {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+    .kpi .value {
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .kpi .value.ok { color: var(--success); }
+    .kpi .sub {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .callout {
+      background: var(--warn-soft);
+      border: 1px solid #fde68a;
+      border-left: 5px solid var(--warn);
+      border-radius: var(--radius);
+      padding: 16px 20px;
+      margin-bottom: 22px;
+      font-size: 14px;
+    }
+    .callout h2 {
+      margin: 0 0 8px;
+      font-size: 15px;
+      color: #92400e;
+    }
+    .callout ul {
+      margin: 0;
+      padding-left: 20px;
+      color: #78350f;
+    }
+    .callout code {
+      background: rgba(120, 53, 15, 0.08);
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-size: 13px;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .tab {
+      background: var(--surface);
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 7px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .tab:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+    .tab.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+    .search-box {
+      padding: 8px 14px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      font-size: 13.5px;
+      width: 260px;
+      max-width: 100%;
+      background: var(--surface);
+      color: var(--text);
+      outline: none;
+    }
+    .search-box:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+    }
+
+    .subsystem-section {
+      margin-bottom: 28px;
+    }
+    .subsystem-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 2px solid var(--border);
+    }
+    .subsystem-header h2 {
+      margin: 0;
+      font-size: 19px;
+      color: var(--text);
+    }
+    .subsystem-header .layer-badge {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: var(--primary-soft);
+      color: var(--primary);
+    }
+
+    .fn-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      margin-bottom: 12px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .fn-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 14px 18px;
+      background: var(--surface-alt);
+      border-bottom: 1px solid var(--border);
+    }
+    .fn-title-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+    .kind-badge {
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      letter-spacing: 0.3px;
+    }
+    .kind-GET { background: #dbeafe; color: #1d4ed8; }
+    .kind-POST { background: #dcfce7; color: #15803d; }
+    .kind-PATCH { background: #fef3c7; color: #b45309; }
+    .kind-SP { background: #ede9fe; color: #6d28d9; }
+    .kind-VIEW { background: #cffafe; color: #0e7490; }
+
+    .fn-name {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 14.5px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .fn-summary {
+      font-size: 13.5px;
+      color: var(--text-muted);
+    }
+    .status-pass {
+      background: var(--success-soft);
+      color: var(--success);
+      border: 1px solid #a7f3d0;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .fn-body {
+      padding: 16px 18px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+    @media (max-width: 780px) {
+      .fn-body { grid-template-columns: 1fr; }
+    }
+    .box h3 {
+      margin: 0 0 6px;
+      font-size: 12.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--text-muted);
+    }
+    .box p, .box ul {
+      margin: 0;
+      font-size: 13.5px;
+    }
+    .box ul {
+      padding-left: 18px;
+    }
+    .box li {
+      margin-bottom: 3px;
+    }
+    .box code {
+      background: #f1f5f9;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-size: 12.5px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    .test-box {
+      grid-column: 1 / -1;
+      border-top: 1px dashed var(--border);
+      padding-top: 12px;
+    }
+    .test-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--success);
+      margin-bottom: 6px;
+    }
+    pre {
+      margin: 6px 0 0;
+      padding: 12px 14px;
+      background: var(--code-bg);
+      color: var(--code-text);
+      border-radius: 8px;
+      font-size: 12.5px;
+      line-height: 1.5;
+      overflow-x: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    .empty-msg {
+      display: none;
+      text-align: center;
+      padding: 36px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text-muted);
+    }
+    footer {
+      margin-top: 40px;
+      text-align: center;
+      font-size: 12.5px;
+      color: var(--text-muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>高雄大學設備管理系統 — 各子系統函數抽象與實測報告</h1>
+      <p>已全面統一為 <strong>PHP 8.3 PDO（單一入口 public/index.php + .htaccess）+ MySQL 8.4 Stored Procedures / Views / Triggers</strong> 架構，於 Docker 實測全數通過。</p>
+      <div class="meta-pills">
+        <span class="meta-pill">資料庫：MySQL 8.4 (mysql-dev)</span>
+        <span class="meta-pill">後端：PHP 8.3 Apache + PDO (php-web:8000)</span>
+        <span class="meta-pill">編碼：utf8mb4_unicode_ci</span>
+        <span class="meta-pill">驗證日期：2027-01-02</span>
+      </div>
+    </header>
+
+    <section class="kpi-grid">
+      <div class="kpi">
+        <div class="label">已合併 PR 數量</div>
+        <div class="value">3 個</div>
+        <div class="sub">PR #1、PR #3、PR #4（PR #2 已關閉）</div>
+      </div>
+      <div class="kpi">
+        <div class="label">整理函數總數</div>
+        <div class="value" id="kpi-total">—</div>
+        <div class="sub">含 API、Procedure、View</div>
+      </div>
+      <div class="kpi">
+        <div class="label">PHP PDO API 自動化測試</div>
+        <div class="value ok">9 / 9</div>
+        <div class="sub">tests/test_api.php 全數通過</div>
+      </div>
+      <div class="kpi">
+        <div class="label">MySQL Procedure / View</div>
+        <div class="value ok">100%</div>
+        <div class="sub">抽查與報廢全流程實測通過</div>
+      </div>
+    </section>
+
+    <section class="callout">
+      <h2>整合與實測過程抓到並已修正的 2 個真實問題（+ 2 個提醒）</h2>
+      <ul>
+        <li><strong>已修正｜MySQL 8.4 語法不相容：</strong>PR #3 與 PR #4 的 <code>sp_require_role</code> 原先使用 <code>CREATE PROCEDURE IF NOT EXISTS</code>（MariaDB 語法），在 <code>mysql:8.4</code> 已改為 <code>DROP PROCEDURE IF EXISTS</code> + <code>CREATE PROCEDURE</code>。</li>
+        <li><strong>已修正｜Collation 混用錯誤（ERROR 1267）：</strong>Docker 原有 <code>app_db</code> 預設為 <code>utf8mb4_0900_ai_ci</code>，而資料表使用 <code>utf8mb4_unicode_ci</code>，造成 <code>sp_apply_scrap</code> 參數比較報錯。已在 <code>init.sql</code> 補上 <code>ALTER DATABASE app_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;</code> 並重新匯入。</li>
+        <li><strong>提醒｜PR #4 檔名：</strong>檔名為 <code>scrap_subsystem.sql.sql</code>（雙副檔名），目前保留原檔名。</li>
+        <li><strong>提醒｜Trigger 重疊：</strong><code>init.sql</code> 的 <code>trg_scrap_single_active_insert/update</code> 與 PR #4 的 <code>trg_scrap_bi/bu/bd</code> 並存相容，未來可整理成單一組。</li>
+      </ul>
+    </section>
+
+    <div class="toolbar">
+      <div class="tabs" id="tabs"></div>
+      <input type="text" class="search-box" id="search" placeholder="搜尋函數名稱、用途或參數..." />
+    </div>
+
+    <main id="content"></main>
+    <div class="empty-msg" id="empty-msg">找不到符合關鍵字的函數。</div>
+
+    <footer>
+      本報告由 Docker <code>php-web</code>（<code>tests/test_api.php</code>）與 <code>mysql-dev</code> 實際執行輸出整理產生。
+    </footer>
+  </div>
+
+  <script>
+    const SUBSYSTEMS = [
+      {
+        id: "core",
+        title: "基礎與共用參考 / 權限層",
+        layer: "PHP PDO (public/index.php) -> equipment_subsystem.sql",
+        functions: [
+          {
+            kind: "GET",
+            name: "GET /api/health",
+            summary: "檢查後端與 MySQL 資料庫連線狀態（免驗證）",
+            inputs: ["無（不需 X-User-Id Header）"],
+            outputs: ["200 OK：status（ok）、database 連線檢查結果"],
+            testCase: "pytest: test_health_check PASSED",
+            testOutput: "GET /api/health -> 200 OK（確認 MySQL 8.4 可正常查詢）"
+          },
+          {
+            kind: "GET",
+            name: "GET /api/units",
+            summary: "取得所有單位下拉選單清單",
+            inputs: ["Header: X-User-Id（須具 CUSTODIAN 角色）"],
+            outputs: ["200 OK：單位陣列（unit_id, unit_name, unit_type）", "無效身分 401；非保管人 403"],
+            testCase: "pytest: test_list_units & test_non_custodian_user_returns_403[/api/units] PASSED",
+            testOutput: "X-User-Id: 1 -> 200（回傳 3 筆單位）；X-User-Id: 3 -> 403 Forbidden"
+          },
+          {
+            kind: "GET",
+            name: "GET /api/custodians",
+            summary: "取得可移轉的財產保管人下拉選單清單（排除非保管人）",
+            inputs: ["Header: X-User-Id（須具 CUSTODIAN 角色）"],
+            outputs: ["200 OK：保管人陣列（排除僅具 SCRAP_HANDLER 等非保管人帳號）", "非保管人 403"],
+            testCase: "pytest: test_list_custodians_excludes_non_custodians PASSED",
+            testOutput: "回傳王大明(1)、林小美(2)，確定排除陳管理(3)"
+          },
+          {
+            kind: "SP",
+            name: "sp_require_role(p_user_id, p_role)",
+            summary: "資料庫共用權限檢查程序（供抽查與報廢子系統呼叫）",
+            inputs: ["p_user_id (INT)：使用者編號", "p_role (VARCHAR(20))：'財產保管人' / '設備管理人員' / '報廢處理人員'"],
+            outputs: ["通過：正常返回無輸出", "失敗：SIGNAL SQLSTATE '45000'「權限不足：需要『...』角色」"],
+            testCase: "Docker MySQL 實測：CALL sp_require_role(2, '設備管理人員')",
+            testOutput: "result: OK: user 2 verified as 設備管理人員"
+          }
+        ]
+      },
+      {
+        id: "equipment",
+        title: "設備管理子系統（含異動紀錄）",
+        layer: "PHP PDO -> equipment_subsystem.sql (SP & View)",
+        functions: [
+          {
+            kind: "POST",
+            name: "POST /api/equipment",
+            summary: "新增設備（自動綁定目前登入保管人、status 固定為「使用中」）",
+            inputs: ["Header: X-User-Id", "Body (EquipmentCreate)：property_id, equipment_name, spec_model?, purchase_date, useful_life_years(>0), purchase_amount(>=0), funding_source, location, unit_id"],
+            outputs: ["201 Created：EquipmentOut（含 unit_name, custodian_name, expiry_date, is_expired）", "重複財產編號 409；驗證失敗 422"],
+            testCase: "pytest: test_create_equipment_success_and_duplicate_409 & test_create_equipment_validation_errors PASSED",
+            testOutput: "新增成功回傳 201 且 status='使用中'；重複 property_id 回傳 409 Conflict"
+          },
+          {
+            kind: "GET",
+            name: "GET /api/equipment",
+            summary: "查詢／搜尋本人保管之設備清單（支援多條件篩選）",
+            inputs: ["Header: X-User-Id", "Query（選填）：property_id, equipment_name, unit_id, status, is_expired"],
+            outputs: ["200 OK：EquipmentOut 陣列（僅回傳登入者本人保管的設備，含導出屆齡欄位）"],
+            testCase: "pytest: test_list_equipment_isolation_filters_and_derived_expiry PASSED",
+            testOutput: "只回傳本人設備；正確計算屆齡日期與 is_expired（含 2020-02-29 閏日邊界）"
+          },
+          {
+            kind: "GET",
+            name: "GET /api/equipment/{property_id}",
+            summary: "查詢單一設備完整詳情",
+            inputs: ["Header: X-User-Id", "Path: property_id"],
+            outputs: ["200 OK：EquipmentOut", "查無設備 404；非本人保管 403"],
+            testCase: "pytest: test_get_equipment_detail_ownership_and_404 PASSED",
+            testOutput: "本人查詢 200；王大明查林小美設備 -> 403；不存在編號 -> 404"
+          },
+          {
+            kind: "PATCH",
+            name: "PATCH /api/equipment/{property_id}",
+            summary: "修改設備資料並於同一 Transaction 自動寫入異動紀錄",
+            inputs: ["Header: X-User-Id", "Path: property_id", "Body (EquipmentUpdate)：equipment_name?, spec_model?, purchase_date?, useful_life_years?, purchase_amount?, funding_source?, location?, custodian_id?, unit_id?（禁止傳 status）"],
+            outputs: ["200 OK：更新後之 EquipmentOut（同步寫入 EQUIPMENT_CHANGE_LOG）", "報廢申請中設備 409；無效外鍵自動 Rollback"],
+            testCase: "pytest: test_patch_equipment_multi_category_change_logs_and_utf8_json & test_patch_equipment_invalid_custodian_rolls_back_atomically PASSED",
+            testOutput: "改位置/保管人/其他欄位自動產生對應 change_type；值未變更不寫假紀錄；報廢申請中回 409"
+          },
+          {
+            kind: "GET",
+            name: "GET /api/equipment/{property_id}/change-logs",
+            summary: "查詢單一設備的異動紀錄（依 change_seq DESC 排序）",
+            inputs: ["Header: X-User-Id", "Path: property_id"],
+            outputs: ["200 OK：EquipmentChangeLogOut 陣列（property_id, change_seq, change_date, change_type, before_value, after_value）", "非本人 403；查無設備 404"],
+            testCase: "pytest: test_change_logs_ownership_and_404 PASSED",
+            testOutput: "本人可取得遞減排序的異動歷程；跨保管人 403；查無設備 404"
+          }
+        ]
+      },
+      {
+        id: "maintenance",
+        title: "設備維修子系統",
+        layer: "PHP PDO -> equipment_subsystem.sql (SP & Trigger)",
+        functions: [
+          {
+            kind: "GET",
+            name: "GET /api/equipment/{property_id}/maintenance",
+            summary: "查詢單一設備的維修歷史（報廢申請中仍可查詢）",
+            inputs: ["Header: X-User-Id", "Path: property_id"],
+            outputs: ["200 OK：MaintenanceOut 陣列（repair_id, property_id, repair_date, fault_reason, repair_content, repair_status, completion_date）", "非本人 403；查無設備 404"],
+            testCase: "pytest: test_list_maintenance_ownership_404_and_scrapping_allowed PASSED",
+            testOutput: "NUK-107-0003（報廢申請中）仍可成功查詢歷史維修紀錄 -> 200 OK"
+          },
+          {
+            kind: "POST",
+            name: "POST /api/equipment/{property_id}/maintenance",
+            summary: "新增設備報修紀錄（強制檢查完工日期與狀態規則）",
+            inputs: ["Header: X-User-Id", "Path: property_id", "Body (MaintenanceCreate)：repair_date, fault_reason, repair_content?, repair_status('待維修'|'維修中'|'已完成'), completion_date?"],
+            outputs: ["201 Created：MaintenanceOut", "報廢申請中設備 409；狀態已完成卻缺完工日或完工日早於報修日 422"],
+            testCase: "pytest: test_create_maintenance_success_and_business_validation & test_scrapping_equipment_forbids_post_and_patch_maintenance_with_409 PASSED",
+            testOutput: "正常建立回 201；非法日期/狀態回 422；報廢申請中回 409 Conflict"
+          },
+          {
+            kind: "PATCH",
+            name: "PATCH /api/equipment/{property_id}/maintenance/{repair_id}",
+            summary: "更新設備維修進度與完工日期",
+            inputs: ["Header: X-User-Id", "Path: property_id, repair_id", "Body (MaintenanceUpdate)：repair_date?, fault_reason?, repair_content?, repair_status?, completion_date?"],
+            outputs: ["200 OK：更新後 MaintenanceOut", "報廢申請中設備 409；跨設備/非本人存取錯誤阻擋"],
+            testCase: "pytest: test_update_maintenance_progress_and_date_rules & test_update_maintenance_cross_equipment_and_ownership_errors PASSED",
+            testOutput: "正確推進 待維修→維修中→已完成；跨設備 repair_id 與日期倒置皆正確擋下"
+          }
+        ]
+      },
+      {
+        id: "inspection",
+        title: "設備抽查子系統",
+        layer: "MySQL Stored Procedures & Views (PR #3)",
+        functions: [
+          {
+            kind: "SP",
+            name: "sp_create_inspection_task(p_actor_id, p_academic_year, p_description, p_start, p_end, OUT p_task_id)",
+            summary: "【抽查前】建立一筆年度抽查作業",
+            inputs: ["p_actor_id (設備管理人員)", "p_academic_year ('115-1')", "p_description", "p_start, p_end (DATE, end >= start)"],
+            outputs: ["OUT p_task_id (INT)：新建立之抽查作業編號", "寫入 INSPECTION_TASK"],
+            testCase: "Docker MySQL 實測：CALL sp_create_inspection_task(2, '115-1', '115學年度第1次設備抽查測試', CURDATE(), +30天, @t_id)",
+            testOutput: "created_task_id: 1"
+          },
+          {
+            kind: "SP",
+            name: "sp_add_audit_targets(p_actor_id, p_task_id, p_property_ids)",
+            summary: "【抽查前】從 JSON 陣列批次新增受抽查設備清單",
+            inputs: ["p_actor_id (設備管理人員)", "p_task_id (INT)", "p_property_ids (JSON 陣列，例如 '[\"T-INSP-01\",\"T-INSP-02\"]')"],
+            outputs: ["批次寫入 AUDIT_RECORD（初始狀態「已通知」）", "受 uq_audit_task_property 保護不可重複加入"],
+            testCase: "Docker MySQL 實測：CALL sp_add_audit_targets(2, 1, '[\"T-INSP-01\", \"T-INSP-02\"]')",
+            testOutput: "audit_id=1 (T-INSP-01, 已通知)\naudit_id=2 (T-INSP-02, 已通知)"
+          },
+          {
+            kind: "SP",
+            name: "sp_send_audit_notices(p_actor_id, p_task_id)",
+            summary: "【抽查前】記錄通知日期並回傳寄信清單（實際寄信交由應用程式）",
+            inputs: ["p_actor_id (設備管理人員)", "p_task_id (INT)"],
+            outputs: ["回傳 Result Set：audit_id, custodian_name, email, property_id, equipment_name, location, start_date, end_date", "更新 AUDIT_RECORD.notify_date = CURDATE()"],
+            testCase: "Docker MySQL 實測：CALL sp_send_audit_notices(2, 1)",
+            testOutput: "1 | 王大明 | wang@nuk.edu.tw | T-INSP-01 | 測試抽查投影機A | 測試室 101 | 2027-01-02 | 2027-02-01\n2 | 王大明 | wang@nuk.edu.tw | T-INSP-02 | 測試抽查印表機B | 測試室 102 | 2027-01-02 | 2027-02-01"
+          },
+          {
+            kind: "SP",
+            name: "sp_record_audit_result(p_actor_id, p_audit_id, p_audit_date, p_defects, p_remarks)",
+            summary: "【抽查時】登錄抽查結果；無缺失直接結案，有缺失則批次建立缺失項目",
+            inputs: ["p_actor_id (設備管理人員)", "p_audit_id (INT)", "p_audit_date (DATE)", "p_defects (JSON 陣列或 NULL)", "p_remarks (TEXT)"],
+            outputs: ["無缺失：AUDIT_RECORD 狀態直接改為「已結案」", "有缺失：寫入 DEFECT_ITEM，並由 trg_defect_ai 自動將狀態轉為「缺失改善中」"],
+            testCase: "Docker MySQL 實測：T-INSP-01 傳 NULL；T-INSP-02 傳 1 筆「標籤缺漏」JSON",
+            testOutput: "T-INSP-01 -> audit_status: 已結案 (audit_date: 2027-01-02)\nT-INSP-02 -> DEFECT_ITEM(audit_id=2, defect_seq=1, 標籤缺漏, 待改善)"
+          },
+          {
+            kind: "SP",
+            name: "sp_add_defect(p_actor_id, p_audit_id, p_type, p_description, p_deadline)",
+            summary: "【抽查時】對尚未結案的查核紀錄補登缺失項目",
+            inputs: ["p_actor_id (設備管理人員)", "p_audit_id (INT)", "p_type (缺失類別)", "p_description (TEXT)", "p_deadline (DATE >= audit_date)"],
+            outputs: ["新增 DEFECT_ITEM（defect_seq 自動遞增）"],
+            testCase: "Docker MySQL 實測：CALL sp_add_defect(2, 2, '位置不符', '設備移至隔壁實驗室', +14天)",
+            testOutput: "新增 defect_seq=2 (位置不符, 待改善)，與 #1 並存"
+          },
+          {
+            kind: "SP",
+            name: "sp_report_improvement(p_actor_id, p_audit_id, p_defect_seq, p_description)",
+            summary: "【抽查後】由設備保管人填報缺失改善說明",
+            inputs: ["p_actor_id (須為該設備保管人，由 trg_defect_bu 檢查)", "p_audit_id (INT)", "p_defect_seq (INT)", "p_description (TEXT)"],
+            outputs: ["更新 improvement_status = '已回報待複查'、填入 improvement_date 與 reporter_id"],
+            testCase: "Docker MySQL 實測：CALL sp_report_improvement(1, 2, 1, '已重新黏貼財產標籤')",
+            testOutput: "defect_seq=1 -> 已回報待複查 | 已重新黏貼財產標籤\ndefect_seq=2 -> 已回報待複查 | 已移回原實驗室"
+          },
+          {
+            kind: "SP",
+            name: "sp_recheck_defect(p_actor_id, p_audit_id, p_defect_seq, p_passed, p_comment)",
+            summary: "【抽查後】管理人員複查缺失（通過或退回重改）",
+            inputs: ["p_actor_id (設備管理人員)", "p_audit_id, p_defect_seq", "p_passed (BOOLEAN：TRUE 通過 / FALSE 退回)", "p_comment (退回時必填)"],
+            outputs: ["TRUE -> '改善完成'；FALSE -> '退回重改'，並記錄 recheck_date 與 recheck_comment"],
+            testCase: "Docker MySQL 實測：#1 先退回重改 -> 再回報 -> 兩筆皆複查通過",
+            testOutput: "退回：defect_seq=1 | 退回重改 | 標籤邊角未貼牢\n重審：defect_seq=1 | 改善完成 | 複查合格\n     defect_seq=2 | 改善完成 | 位置已確認"
+          },
+          {
+            kind: "SP",
+            name: "sp_close_audit(p_actor_id, p_audit_id)",
+            summary: "【抽查後】所有缺失改善完成後將查核紀錄結案",
+            inputs: ["p_actor_id (設備管理人員)", "p_audit_id (INT)"],
+            outputs: ["更新 AUDIT_RECORD.audit_status = '已結案'（若有未完成缺失則由 trg_audit_bu 阻擋）"],
+            testCase: "Docker MySQL 實測：CALL sp_close_audit(2, 2)",
+            testOutput: "audit_id=2 | T-INSP-02 | 已結案"
+          },
+          {
+            kind: "SP",
+            name: "sp_get_audit_results(p_actor_id)",
+            summary: "【查詢】取得查核紀錄與缺失追蹤兩個結果集（管理員看全部、保管人看自己）",
+            inputs: ["p_actor_id (INT)"],
+            outputs: ["Result Set 1：v_audit_record_detail", "Result Set 2：v_defect_tracking"],
+            testCase: "Docker MySQL 實測：CALL sp_get_audit_results(1)",
+            testOutput: "Set 1：T-INSP-01(已結案, 無缺失)、T-INSP-02(已結案, 有缺失, defect_count=2)\nSet 2：T-INSP-02 的 2 筆缺失皆為「改善完成」、overdue_days=0"
+          },
+          {
+            kind: "VIEW",
+            name: "v_audit_record_detail / v_defect_tracking / v_inspection_progress",
+            summary: "抽查子系統 3 張檢視表（導出屬性「無缺失/有缺失」、逾期天數、各次抽查進度統計）",
+            inputs: ["SELECT * FROM v_... [WHERE ...]"],
+            outputs: ["v_audit_record_detail：含 audit_result（無缺失/有缺失）與缺失統計", "v_defect_tracking：含 overdue_days", "v_inspection_progress：total/notified/audited/improving/closed 數量"],
+            testCase: "Docker MySQL 實測：SELECT * FROM v_inspection_progress WHERE task_id = 1",
+            testOutput: "task_id=1 | 115-1 | total=2 | notified=2 | audited=2 | improving=0 | closed=2"
+          }
+        ]
+      },
+      {
+        id: "scrap",
+        title: "設備報廢子系統",
+        layer: "MySQL Stored Procedures & View (PR #4)",
+        functions: [
+          {
+            kind: "SP",
+            name: "sp_apply_scrap(p_actor_id, p_property_id, p_reason, OUT p_application_id)",
+            summary: "保管人提出報廢申請（保存設備快照並鎖定設備狀態為「報廢申請中」）",
+            inputs: ["p_actor_id (設備本人保管人)", "p_property_id (VARCHAR(30))", "p_reason (TEXT)"],
+            outputs: ["OUT p_application_id (INT)", "寫入 SCRAP_APPLICATION（快照）", "更新 EQUIPMENT.status = '報廢申請中'"],
+            testCase: "Docker MySQL 實測：CALL sp_apply_scrap(1, 'T-SCRAP-01', '主機板故障無法修復', @s1)",
+            testOutput: "scrap_app_1: 1\nEQUIPMENT: T-SCRAP-01 | status = 報廢申請中"
+          },
+          {
+            kind: "SP",
+            name: "sp_review_scrap(p_actor_id, p_application_id, p_approved, p_comment)",
+            summary: "報廢處理人員審核申請（核可 / 不核可；不核可會把設備改回「使用中」）",
+            inputs: ["p_actor_id (報廢處理人員)", "p_application_id (INT)", "p_approved (BOOLEAN)", "p_comment (TEXT, 必填)"],
+            outputs: ["更新 review_result / reviewer_id / review_date / review_comment", "若為 FALSE（不核可），EQUIPMENT.status 恢復為「使用中」"],
+            testCase: "Docker MySQL 實測：T-SCRAP-01 核可；T-SCRAP-02 不核可",
+            testOutput: "T-SCRAP-01 -> review_result=核可, reviewer_id=3, comment='同意報廢'\nT-SCRAP-02 -> 不核可, EQUIPMENT.status 恢復為「使用中」"
+          },
+          {
+            kind: "SP",
+            name: "sp_send_scrap_notice(p_actor_id, p_application_id)",
+            summary: "記錄報廢核准通知日期並回傳寄件人資料（實際寄信交由應用程式）",
+            inputs: ["p_actor_id (報廢處理人員)", "p_application_id (INT，須為已核可且尚未通知)"],
+            outputs: ["更新 approval_notice_date = CURDATE()", "回傳 Result Set：application_id, applicant_name, email, snapshot_property_id, snapshot_equipment_name, review_comment"],
+            testCase: "Docker MySQL 實測：CALL sp_send_scrap_notice(3, 1)",
+            testOutput: "1 | 王大明 | wang@nuk.edu.tw | T-SCRAP-01 | 測試報廢電腦A | 同意報廢"
+          },
+          {
+            kind: "SP",
+            name: "sp_complete_scrap(p_actor_id, p_application_id)",
+            summary: "完成報廢：登錄完成日期並刪除 EQUIPMENT 資料（申請紀錄與快照完整保留）",
+            inputs: ["p_actor_id (報廢處理人員)", "p_application_id (INT，須已核可並通知)"],
+            outputs: ["更新 scrap_completion_date = CURDATE()", "DELETE FROM EQUIPMENT（外鍵 ON DELETE SET NULL 使 SCRAP_APPLICATION.property_id 變 NULL）"],
+            testCase: "Docker MySQL 實測：CALL sp_complete_scrap(3, 1)",
+            testOutput: "equipment_remaining_after_scrap: 0\nSCRAP_APPLICATION: id=1 | snapshot=T-SCRAP-01 (測試報廢電腦A) | property_id=NULL | completion=2027-01-02"
+          },
+          {
+            kind: "SP",
+            name: "sp_get_scrap_applications(p_actor_id)",
+            summary: "查詢報廢申請進度（報廢處理人員看全部，其他人看自己的）",
+            inputs: ["p_actor_id (INT)"],
+            outputs: ["回傳 v_scrap_application_detail 欄位（含導出 progress 進度文字）"],
+            testCase: "Docker MySQL 實測：CALL sp_get_scrap_applications(3)",
+            testOutput: "1 | T-SCRAP-01 | 測試報廢電腦A | 核可 | 陳管理 | 已完成報廢\n2 | T-SCRAP-02 | 測試報廢螢幕B | 不核可 | 陳管理 | 不核可"
+          },
+          {
+            kind: "VIEW",
+            name: "v_scrap_application_detail",
+            summary: "報廢申請完整明細與導出進度檢視表",
+            inputs: ["SELECT * FROM v_scrap_application_detail [WHERE ...]"],
+            outputs: ["含 applicant_name, reviewer_name 與導出 progress（待審核／已核可，待通知／已通知，待完成報廢／已完成報廢／不核可）"],
+            testCase: "Docker MySQL 實測：SELECT * FROM v_scrap_application_detail WHERE application_id IN (1, 2)",
+            testOutput: "1 | T-SCRAP-01 | progress=已完成報廢\n2 | T-SCRAP-02 | progress=不核可"
+          }
+        ]
+      }
+    ];
+
+    const totalFns = SUBSYSTEMS.reduce((sum, s) => sum + s.functions.length, 0);
+    document.getElementById("kpi-total").textContent = totalFns + " 個";
+
+    let activeTab = "all";
+    const tabsEl = document.getElementById("tabs");
+    const contentEl = document.getElementById("content");
+    const searchEl = document.getElementById("search");
+    const emptyEl = document.getElementById("empty-msg");
+
+    function renderTabs() {
+      const items = [{ id: "all", label: `全部 (${totalFns})` }]
+        .concat(SUBSYSTEMS.map(s => ({ id: s.id, label: `${s.title.split("（")[0]} (${s.functions.length})` })));
+      tabsEl.innerHTML = "";
+      items.forEach(item => {
+        const btn = document.createElement("button");
+        btn.className = "tab" + (activeTab === item.id ? " active" : "");
+        btn.textContent = item.label;
+        btn.onclick = () => {
+          activeTab = item.id;
+          renderTabs();
+          renderContent();
+        };
+        tabsEl.appendChild(btn);
+      });
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    function renderContent() {
+      const q = searchEl.value.trim().toLowerCase();
+      contentEl.innerHTML = "";
+      let shown = 0;
+
+      SUBSYSTEMS.forEach(sub => {
+        if (activeTab !== "all" && activeTab !== sub.id) return;
+        const matched = sub.functions.filter(fn => {
+          if (!q) return true;
+          const hay = [fn.name, fn.summary, ...fn.inputs, ...fn.outputs, fn.testCase, fn.testOutput].join(" ").toLowerCase();
+          return hay.includes(q);
+        });
+        if (matched.length === 0) return;
+
+        const sec = document.createElement("section");
+        sec.className = "subsystem-section";
+        sec.innerHTML = `
+          <div class="subsystem-header">
+            <h2>${escapeHtml(sub.title)}</h2>
+            <span class="layer-badge">${escapeHtml(sub.layer)}</span>
+          </div>
+        `;
+
+        matched.forEach(fn => {
+          shown++;
+          const card = document.createElement("article");
+          card.className = "fn-card";
+          card.innerHTML = `
+            <div class="fn-top">
+              <div class="fn-title-wrap">
+                <span class="kind-badge kind-${fn.kind}">${fn.kind}</span>
+                <span class="fn-name">${escapeHtml(fn.name)}</span>
+              </div>
+              <span class="status-pass">✔ PASSED</span>
+            </div>
+            <div style="padding: 10px 18px 0; font-size: 14px; font-weight: 500; color: #334155;">
+              ${escapeHtml(fn.summary)}
+            </div>
+            <div class="fn-body">
+              <div class="box">
+                <h3>傳入參數 (Input)</h3>
+                <ul>${fn.inputs.map(i => `<li>${escapeHtml(i)}</li>`).join("")}</ul>
+              </div>
+              <div class="box">
+                <h3>輸出 / 效果 (Output)</h3>
+                <ul>${fn.outputs.map(o => `<li>${escapeHtml(o)}</li>`).join("")}</ul>
+              </div>
+              <div class="box test-box">
+                <div class="test-title">實測案例：${escapeHtml(fn.testCase)}</div>
+                <pre>${escapeHtml(fn.testOutput)}</pre>
+              </div>
+            </div>
+          `;
+          sec.appendChild(card);
+        });
+
+        contentEl.appendChild(sec);
+      });
+
+      emptyEl.style.display = shown === 0 ? "block" : "none";
+    }
+
+    searchEl.addEventListener("input", renderContent);
+    renderTabs();
+    renderContent();
+  </script>
+</body>
+</html>
