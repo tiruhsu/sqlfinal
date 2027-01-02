@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>v_user_roles - SQL 單元文件</title>
+  <link rel="stylesheet" href="../../assets/doc.css">
+</head>
+<body>
+  <div class="container">
+    <nav class="breadcrumbs">
+      <a href="../../index.html">系統總覽</a> /
+      <a href="../../modules/user_subsystem.html">使用者與單位管理子系統（User &amp; Unit Subsystem）</a> /
+      <span>v_user_roles</span>
+    </nav>
+
+    <header class="header">
+      <h1>v_user_roles</h1>
+      <p><strong>類型：</strong>View ｜ <strong>來源檔案：</strong><code>user_subsystem.sql</code></p>
+      <p>彙整使用者基本資料、所屬單位名稱與三種角色（財產保管人、設備管理人員、報廢處理人員）的布林旗標與角色專屬欄位。</p>
+    </header>
+
+    <section class="section">
+      <h2>呼叫鏈（Call Chain）</h2>
+      <p>由 <code>sp_resolve_auth_token</code>、<code>sp_get_user_profile</code>、<code>sp_admin_list_users</code>、<code>sp_admin_create_user</code>、<code>sp_admin_update_user</code>、<code>sp_update_my_profile</code> 查詢使用。</p>
+    </section>
+
+    <section class="section">
+      <h2>執行流程</h2>
+      <div class="flow-strip"><div class="flow-step">從 USER_ACCOUNT JOIN UNIT</div><div class="flow-step">LEFT JOIN CUSTODIAN 計算 is_custodian</div><div class="flow-step">LEFT JOIN EQUIPMENT_MANAGER 計算 is_manager</div><div class="flow-step">LEFT JOIN SCRAP_HANDLER 計算 is_handler</div></div>
+    </section>
+
+    <section class="section">
+      <h2>輸入規格（Input）</h2>
+      <table><thead><tr><th>參數 / 來源</th><th>型別</th><th>說明</th></tr></thead><tbody><tr><td><code>USER_ACCOUNT</code> / <code>UNIT</code> / 角色子表</td><td>Tables</td><td>即時關聯查詢</td></tr></tbody></table>
+    </section>
+
+    <section class="section">
+      <h2>輸出與副作用（Output）</h2>
+      <table><thead><tr><th>輸出項目 / 欄位</th><th>型別 / 結構</th><th>說明</th></tr></thead><tbody><tr><td><code>v_user_roles</code> 欄位</td><td>Result Set</td><td>user_id, name, job_title, phone, email, account, unit_id, unit_name, is_active, is_custodian, person_type, is_manager, manager_office_ext, is_handler, handler_office_ext</td></tr></tbody></table>
+    </section>
+
+    <section class="section">
+      <h2>錯誤與例外處理（Errors）</h2>
+      <p>無自訂 <code>SIGNAL 45000</code> 錯誤，僅受 MySQL 內建約束保護。</p>
+    </section>
+
+    
+
+    <section class="section">
+      <h2>相關技術標籤</h2>
+      <div class="pills"><a class="pill" href="../../tech.html#views">MySQL Views 檢視表</a></div>
+    </section>
+
+    <section class="section">
+      <h2>實際 SQL 原始碼</h2>
+      <pre class="code"><code>CREATE OR REPLACE VIEW `v_user_roles` AS
+SELECT
+    u.`user_id`,
+    u.`name`,
+    u.`job_title`,
+    u.`phone`,
+    u.`email`,
+    u.`account`,
+    u.`unit_id`,
+    un.`unit_name`,
+    u.`is_active`,
+    (c.`user_id` IS NOT NULL) AS `is_custodian`,
+    c.`person_type`,
+    (m.`user_id` IS NOT NULL) AS `is_manager`,
+    m.`office_ext` AS `manager_office_ext`,
+    (h.`user_id` IS NOT NULL) AS `is_handler`,
+    h.`office_ext` AS `handler_office_ext`
+FROM `USER_ACCOUNT` AS u
+JOIN `UNIT` AS un ON u.`unit_id` = un.`unit_id`
+LEFT JOIN `CUSTODIAN` AS c ON u.`user_id` = c.`user_id`
+LEFT JOIN `EQUIPMENT_MANAGER` AS m ON u.`user_id` = m.`user_id`
+LEFT JOIN `SCRAP_HANDLER` AS h ON u.`user_id` = h.`user_id`;</code></pre>
+    </section>
+
+    <nav class="prev-next">
+      <a href="../../modules/user_subsystem.html">&larr; 返回 使用者與單位管理子系統（User &amp; Unit Subsystem）</a>
+      <a href="sp_require_active_user.html">sp_require_active_user &rarr;</a>
+    </nav>
+  </div>
+</body>
+</html>

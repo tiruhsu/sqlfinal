@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>sp_require_manager - SQL 單元文件</title>
+  <link rel="stylesheet" href="../../assets/doc.css">
+</head>
+<body>
+  <div class="container">
+    <nav class="breadcrumbs">
+      <a href="../../index.html">系統總覽</a> /
+      <a href="../../modules/user_subsystem.html">使用者與單位管理子系統（User &amp; Unit Subsystem）</a> /
+      <span>sp_require_manager</span>
+    </nav>
+
+    <header class="header">
+      <h1>sp_require_manager</h1>
+      <p><strong>類型：</strong>Stored Procedure ｜ <strong>來源檔案：</strong><code>user_subsystem.sql</code></p>
+      <p>共用權限檢查：先確認帳號啟用，再確認使用者具備 EQUIPMENT_MANAGER（設備管理人員）角色。</p>
+    </header>
+
+    <section class="section">
+      <h2>呼叫鏈（Call Chain）</h2>
+      <p>由管理員類預存程序（人員與單位管理）於執行前呼叫。</p>
+    </section>
+
+    <section class="section">
+      <h2>執行流程</h2>
+      <div class="flow-strip"><div class="flow-step">CALL sp_require_active_user</div><div class="flow-step">檢查 EQUIPMENT_MANAGER 是否存在該 user_id</div><div class="flow-step">不存在則 SIGNAL 45000 [403]</div></div>
+    </section>
+
+    <section class="section">
+      <h2>輸入規格（Input）</h2>
+      <table><thead><tr><th>參數 / 來源</th><th>型別</th><th>說明</th></tr></thead><tbody><tr><td><code>p_user_id</code> (IN)</td><td>INT</td><td>預存程序輸入參數</td></tr></tbody></table>
+    </section>
+
+    <section class="section">
+      <h2>輸出與副作用（Output）</h2>
+      <table><thead><tr><th>輸出項目 / 欄位</th><th>型別 / 結構</th><th>說明</th></tr></thead><tbody><tr><td>無結果集</td><td>Void</td><td>驗證通過即允許執行管理員操作</td></tr></tbody></table>
+    </section>
+
+    <section class="section">
+      <h2>錯誤與例外處理（Errors）</h2>
+      <table><thead><tr><th>狀態碼 / 錯誤類型</th><th>觸發條件與訊息</th></tr></thead><tbody><tr><td>HTTP 403 / SQLSTATE 45000</td><td>權限不足：需要「設備管理人員」角色</td></tr></tbody></table>
+    </section>
+
+    
+
+    <section class="section">
+      <h2>相關技術標籤</h2>
+      <div class="pills"><a class="pill" href="../../tech.html#signal-45000">SIGNAL SQLSTATE &#x27;45000&#x27;</a></div>
+    </section>
+
+    <section class="section">
+      <h2>實際 SQL 原始碼</h2>
+      <pre class="code"><code>CREATE PROCEDURE `sp_require_manager`(IN p_user_id INT)
+BEGIN
+    CALL `sp_require_active_user`(p_user_id);
+    IF NOT EXISTS (SELECT 1 FROM `EQUIPMENT_MANAGER` WHERE `user_id` = p_user_id) THEN
+        SIGNAL SQLSTATE &#x27;45000&#x27; SET MESSAGE_TEXT = &#x27;[403] 權限不足：需要「設備管理人員」角色&#x27;;
+    END IF;
+END</code></pre>
+    </section>
+
+    <nav class="prev-next">
+      <a href="sp_require_active_user.html">&larr; sp_require_active_user</a>
+      <a href="sp_get_login_user.html">sp_get_login_user &rarr;</a>
+    </nav>
+  </div>
+</body>
+</html>

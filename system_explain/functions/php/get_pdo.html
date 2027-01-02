@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>get_pdo() - 系統技術說明書</title>
+  <link rel="stylesheet" href="../../assets/doc.css">
+</head>
+<body>
+  <div class="container">
+    <nav class="breadcrumbs" aria-label="麵包屑導覽">
+      <a href="../../index.html">首頁</a><span class="sep">/</span><a href="../../modules/common_php.html">PHP 共用函式庫</a><span class="sep">/</span><span>get_pdo()</span>
+    </nav>
+
+    <header class="header">
+      <h1>get_pdo()</h1>
+      <p>建立並快取 MySQL PDO 單例連線，強制 utf8mb4、關閉模擬預處理並開啟例外模式。</p>
+      <div class="header-meta"><span><strong>所屬模組：</strong>PHP 共用函式庫</span><span><strong>來源檔案：</strong>src/db.php (L7-L29)</span><span><strong>層級：</strong>PHP 後端層</span></div>
+    </header>
+
+    <section class="section">
+      <h2>呼叫鏈與技術標籤</h2>
+      <div class="call-chain"><span>public/index.php</span> <span class="arrow">→</span> <span>get_pdo()</span> <span class="arrow">→</span> <span>new PDO(mysql:...)</span> <span class="arrow">→</span> <span>SET NAMES utf8mb4</span></div>
+      <h3>相關關鍵技術</h3>
+      <div class="pills">
+  <a class="pill" href="../../tech.html#pdo-prepared">PDO 預處理語句</a>
+  <a class="pill" href="../../tech.html#emulate-prepares">關閉模擬預處理</a>
+  <a class="pill" href="../../tech.html#utf8mb4-collation">utf8mb4 編碼與排序</a>
+</div>
+    </section>
+
+    <section class="section">
+      <h2>執行流程</h2>
+      <div class="flow-strip">
+  <div class="flow-step"><span class="step-num">Step 1</span><span class="step-title">檢查靜態快取</span><span class="step-desc">若 static $pdo 已為 PDO 實例則直接回傳，避免單次請求重複連線。</span></div>
+  <div class="flow-step"><span class="step-num">Step 2</span><span class="step-title">讀取環境變數</span><span class="step-desc">依序讀取 DB_HOST、DB_PORT、DB_NAME、DB_USER、DB_PASSWORD，未設定時套用預設值。</span></div>
+  <div class="flow-step"><span class="step-num">Step 3</span><span class="step-title">建立 PDO 連線</span><span class="step-desc">以 charset=utf8mb4、ERRMODE_EXCEPTION、FETCH_ASSOC、EMULATE_PREPARES=false 初始化。</span></div>
+  <div class="flow-step"><span class="step-num">Step 4</span><span class="step-title">統一連線排序規則</span><span class="step-desc">執行 SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci，避免跨表字串比對錯誤。</span></div>
+</div>
+    </section>
+
+    <section class="section">
+      <h2>輸入參數</h2>
+      <table>
+  <thead>
+    <tr>
+      <th>參數 / 來源</th>
+      <th>型別 / 格式</th>
+      <th>說明</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>DB_HOST</code></td>
+      <td>env / string</td>
+      <td>資料庫主機位置，預設 <code>127.0.0.1</code>（Docker 為 <code>db</code>）。</td>
+    </tr>
+    <tr>
+      <td><code>DB_PORT</code></td>
+      <td>env / string</td>
+      <td>資料庫連接埠，預設 <code>3306</code>。</td>
+    </tr>
+    <tr>
+      <td><code>DB_NAME</code></td>
+      <td>env / string</td>
+      <td>資料庫名稱，預設 <code>app_db</code>。</td>
+    </tr>
+    <tr>
+      <td><code>DB_USER</code></td>
+      <td>env / string</td>
+      <td>資料庫帳號，預設 <code>app_user</code>。</td>
+    </tr>
+    <tr>
+      <td><code>DB_PASSWORD</code></td>
+      <td>env / string</td>
+      <td>資料庫密碼，允許空字串，未定義時預設 <code>mysql</code>。</td>
+    </tr>
+  </tbody>
+</table>
+    </section>
+
+    <section class="section">
+      <h2>輸出結果</h2>
+      <table>
+  <thead>
+    <tr>
+      <th>輸出項目</th>
+      <th>型別 / 狀態碼</th>
+      <th>說明</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>回傳值</td>
+      <td><code>PDO</code></td>
+      <td>已設定完成之單例 PDO 連線物件，供後續 <code>call_sp*</code> 使用。</td>
+    </tr>
+  </tbody>
+</table>
+    </section>
+
+    <section class="section">
+      <h2>錯誤處理與狀態碼</h2>
+      <table>
+  <thead>
+    <tr>
+      <th>錯誤 / 狀態碼</th>
+      <th>觸發條件</th>
+      <th>處理方式</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>PDOException</code></td>
+      <td>連線失敗 / 帳密錯誤</td>
+      <td>由 <code>public/index.php</code> 的 <code>/api/health</code> 回傳 503，其餘端點由 <code>handle_pdo_exception()</code> 回傳 500。</td>
+    </tr>
+  </tbody>
+</table>
+    </section>
+
+    <section class="section">
+      <h2>實際程式碼片段</h2>
+      <p>擷取自 <code>src/db.php (L7-L29)</code>：</p>
+      <pre class="code"><code>function get_pdo(): PDO
+{
+    static $pdo = null;
+    if ($pdo instanceof PDO) {
+        return $pdo;
+    }
+
+    $host = getenv(&#x27;DB_HOST&#x27;) ?: &#x27;127.0.0.1&#x27;;
+    $port = getenv(&#x27;DB_PORT&#x27;) ?: &#x27;3306&#x27;;
+    $name = getenv(&#x27;DB_NAME&#x27;) ?: &#x27;app_db&#x27;;
+    $user = getenv(&#x27;DB_USER&#x27;) ?: &#x27;app_user&#x27;;
+    $pass = getenv(&#x27;DB_PASSWORD&#x27;) !== false ? getenv(&#x27;DB_PASSWORD&#x27;) : &#x27;mysql&#x27;;
+
+    $dsn = sprintf(&#x27;mysql:host=%s;port=%s;dbname=%s;charset=utf8mb4&#x27;, $host, $port, $name);
+    $pdo = new PDO($dsn, $user, $pass, [
+        PDO::ATTR_ERRMODE =&gt; PDO::ERRMODE_EXCEPTION,
+        PDO::ATTR_DEFAULT_FETCH_MODE =&gt; PDO::FETCH_ASSOC,
+        PDO::ATTR_EMULATE_PREPARES =&gt; false,
+    ]);
+    $pdo-&gt;exec(&quot;SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci&quot;);
+
+    return $pdo;
+}</code></pre>
+      <h3>設計重點</h3>
+      <p>透過關閉 <code>PDO::ATTR_EMULATE_PREPARES</code>，參數綁定由 MySQL 伺服器端原生執行，可同時防禦 SQL Injection 並維持整數型別精度。</p>
+    </section>
+
+    <nav class="prev-next" aria-label="頁面導覽">  <a class="prev" href="../../modules/common_php.html"><span class="dir">← 上一篇</span><span class="title">PHP 共用函式庫</span></a>  <a class="next" href="./call_sp.html"><span class="dir">下一篇 →</span><span class="title">call_sp()</span></a></nav>
+  </div>
+</body>
+</html>

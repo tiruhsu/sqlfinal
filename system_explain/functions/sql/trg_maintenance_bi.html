@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>trg_maintenance_bi - SQL 單元文件</title>
+  <link rel="stylesheet" href="../../assets/doc.css">
+</head>
+<body>
+  <div class="container">
+    <nav class="breadcrumbs">
+      <a href="../../index.html">系統總覽</a> /
+      <a href="../../modules/equipment_subsystem.html">設備管理與維修子系統（Equipment &amp; Maintenance Subsystem）</a> /
+      <span>trg_maintenance_bi</span>
+    </nav>
+
+    <header class="header">
+      <h1>trg_maintenance_bi</h1>
+      <p><strong>類型：</strong>Trigger (BEFORE INSERT) ｜ <strong>來源檔案：</strong><code>equipment_subsystem.sql</code></p>
+      <p>於新增維修紀錄前驗證：完工日期不得早於報修日期，且狀態為「已完成」時必須填寫完工日期。</p>
+    </header>
+
+    <section class="section">
+      <h2>呼叫鏈（Call Chain）</h2>
+      <p>對 <code>EQUIPMENT_MAINTENANCE</code> 執行 <code>INSERT</code> 時由 MySQL 自動觸發。</p>
+    </section>
+
+    <section class="section">
+      <h2>執行流程</h2>
+      <div class="flow-strip"><div class="flow-step">攔截 BEFORE INSERT ON EQUIPMENT_MAINTENANCE</div><div class="flow-step">檢查 completion_date &gt;= repair_date</div><div class="flow-step">檢查 repair_status=&#x27;已完成&#x27; 時 completion_date 非 NULL</div></div>
+    </section>
+
+    <section class="section">
+      <h2>輸入規格（Input）</h2>
+      <table><thead><tr><th>參數 / 來源</th><th>型別</th><th>說明</th></tr></thead><tbody><tr><td><code>OLD</code> / <code>NEW</code></td><td>Trigger Row</td><td>資料列變更前後狀態</td></tr></tbody></table>
+    </section>
+
+    <section class="section">
+      <h2>輸出與副作用（Output）</h2>
+      <table><thead><tr><th>輸出項目 / 欄位</th><th>型別 / 結構</th><th>說明</th></tr></thead><tbody><tr><td>通過檢查或中止 INSERT</td><td>Trigger 驗證</td><td>確保維修日期與狀態邏輯一致</td></tr></tbody></table>
+    </section>
+
+    <section class="section">
+      <h2>錯誤與例外處理（Errors）</h2>
+      <table><thead><tr><th>狀態碼 / 錯誤類型</th><th>觸發條件與訊息</th></tr></thead><tbody><tr><td>HTTP 422 / SQLSTATE 45000</td><td>完工日期（completion_date）不得早於報修日期（repair_date）</td></tr><tr><td>HTTP 422 / SQLSTATE 45000</td><td>維修狀態為「已完成」時，必須填寫完工日期（completion_date）</td></tr></tbody></table>
+    </section>
+
+    
+
+    <section class="section">
+      <h2>相關技術標籤</h2>
+      <div class="pills"><a class="pill" href="../../tech.html#triggers">MySQL Triggers 觸發器</a><a class="pill" href="../../tech.html#signal-45000">SIGNAL SQLSTATE &#x27;45000&#x27;</a></div>
+    </section>
+
+    <section class="section">
+      <h2>實際 SQL 原始碼</h2>
+      <pre class="code"><code>CREATE TRIGGER `trg_maintenance_bi` BEFORE INSERT ON `EQUIPMENT_MAINTENANCE` FOR EACH ROW
+BEGIN
+    IF NEW.`completion_date` IS NOT NULL AND NEW.`completion_date` &lt; NEW.`repair_date` THEN
+        SIGNAL SQLSTATE &#x27;45000&#x27;
+            SET MESSAGE_TEXT = &#x27;[422] 完工日期（completion_date）不得早於報修日期（repair_date）&#x27;;
+    END IF;
+    IF NEW.`repair_status` = &#x27;已完成&#x27; AND NEW.`completion_date` IS NULL THEN
+        SIGNAL SQLSTATE &#x27;45000&#x27;
+            SET MESSAGE_TEXT = &#x27;[422] 維修狀態為「已完成」時，必須填寫完工日期（completion_date）&#x27;;
+    END IF;
+END</code></pre>
+    </section>
+
+    <nav class="prev-next">
+      <a href="trg_equipment_bu.html">&larr; trg_equipment_bu</a>
+      <a href="trg_maintenance_bu.html">trg_maintenance_bu &rarr;</a>
+    </nav>
+  </div>
+</body>
+</html>

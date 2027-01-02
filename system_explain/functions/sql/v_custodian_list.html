@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>v_custodian_list - SQL 單元文件</title>
+  <link rel="stylesheet" href="../../assets/doc.css">
+</head>
+<body>
+  <div class="container">
+    <nav class="breadcrumbs">
+      <a href="../../index.html">系統總覽</a> /
+      <a href="../../modules/equipment_subsystem.html">設備管理與維修子系統（Equipment &amp; Maintenance Subsystem）</a> /
+      <span>v_custodian_list</span>
+    </nav>
+
+    <header class="header">
+      <h1>v_custodian_list</h1>
+      <p><strong>類型：</strong>View ｜ <strong>來源檔案：</strong><code>equipment_subsystem.sql</code></p>
+      <p>列出所有具財產保管人資格的人員基本資訊與所屬單位，供前端下拉選單使用。</p>
+    </header>
+
+    <section class="section">
+      <h2>呼叫鏈（Call Chain）</h2>
+      <p>由 <code>sp_get_custodians</code> 查詢使用。</p>
+    </section>
+
+    <section class="section">
+      <h2>執行流程</h2>
+      <div class="flow-strip"><div class="flow-step">JOIN CUSTODIAN 與 USER_ACCOUNT</div><div class="flow-step">JOIN UNIT 取得單位名稱</div></div>
+    </section>
+
+    <section class="section">
+      <h2>輸入規格（Input）</h2>
+      <table><thead><tr><th>參數 / 來源</th><th>型別</th><th>說明</th></tr></thead><tbody><tr><td>底層資料表</td><td>Tables</td><td>即時關聯查詢</td></tr></tbody></table>
+    </section>
+
+    <section class="section">
+      <h2>輸出與副作用（Output）</h2>
+      <table><thead><tr><th>輸出項目 / 欄位</th><th>型別 / 結構</th><th>說明</th></tr></thead><tbody><tr><td>保管人清單欄位</td><td>Result Set</td><td>user_id, name, person_type, unit_id, unit_name</td></tr></tbody></table>
+    </section>
+
+    <section class="section">
+      <h2>錯誤與例外處理（Errors）</h2>
+      <p>無自訂 <code>SIGNAL 45000</code> 錯誤，僅受 MySQL 內建約束保護。</p>
+    </section>
+
+    
+
+    <section class="section">
+      <h2>相關技術標籤</h2>
+      <div class="pills"><a class="pill" href="../../tech.html#views">MySQL Views 檢視表</a></div>
+    </section>
+
+    <section class="section">
+      <h2>實際 SQL 原始碼</h2>
+      <pre class="code"><code>CREATE OR REPLACE VIEW `v_custodian_list` AS
+SELECT
+    c.`user_id`,
+    u.`name`,
+    c.`person_type`,
+    u.`unit_id`,
+    un.`unit_name`
+FROM `CUSTODIAN` AS c
+JOIN `USER_ACCOUNT` AS u ON c.`user_id` = u.`user_id`
+JOIN `UNIT` AS un ON u.`unit_id` = un.`unit_id`;</code></pre>
+    </section>
+
+    <nav class="prev-next">
+      <a href="../../modules/equipment_subsystem.html">&larr; 返回 設備管理與維修子系統（Equipment &amp; Maintenance Subsystem）</a>
+      <a href="v_equipment_detail.html">v_equipment_detail &rarr;</a>
+    </nav>
+  </div>
+</body>
+</html>

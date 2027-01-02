@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>sp_get_user_profile - SQL 單元文件</title>
+  <link rel="stylesheet" href="../../assets/doc.css">
+</head>
+<body>
+  <div class="container">
+    <nav class="breadcrumbs">
+      <a href="../../index.html">系統總覽</a> /
+      <a href="../../modules/user_subsystem.html">使用者與單位管理子系統（User &amp; Unit Subsystem）</a> /
+      <span>sp_get_user_profile</span>
+    </nav>
+
+    <header class="header">
+      <h1>sp_get_user_profile</h1>
+      <p><strong>類型：</strong>Stored Procedure ｜ <strong>來源檔案：</strong><code>user_subsystem.sql</code></p>
+      <p>取得目前啟用中使用者的個人資料與角色資訊。</p>
+    </header>
+
+    <section class="section">
+      <h2>呼叫鏈（Call Chain）</h2>
+      <p>由 PHP 個人資料路由（<code>GET /api/me</code>）呼叫。</p>
+    </section>
+
+    <section class="section">
+      <h2>執行流程</h2>
+      <div class="flow-strip"><div class="flow-step">CALL sp_require_active_user</div><div class="flow-step">從 v_user_roles 回傳該使用者資料</div></div>
+    </section>
+
+    <section class="section">
+      <h2>輸入規格（Input）</h2>
+      <table><thead><tr><th>參數 / 來源</th><th>型別</th><th>說明</th></tr></thead><tbody><tr><td><code>p_user_id</code> (IN)</td><td>INT</td><td>預存程序輸入參數</td></tr></tbody></table>
+    </section>
+
+    <section class="section">
+      <h2>輸出與副作用（Output）</h2>
+      <table><thead><tr><th>輸出項目 / 欄位</th><th>型別 / 結構</th><th>說明</th></tr></thead><tbody><tr><td>個人資料</td><td>1 筆 (v_user_roles)</td><td>使用者基本資料、單位與角色資訊</td></tr></tbody></table>
+    </section>
+
+    <section class="section">
+      <h2>錯誤與例外處理（Errors）</h2>
+      <p>無自訂 <code>SIGNAL 45000</code> 錯誤，僅受 MySQL 內建約束保護。</p>
+    </section>
+
+    
+
+    <section class="section">
+      <h2>相關技術標籤</h2>
+      <p>無特定進階技術標籤。</p>
+    </section>
+
+    <section class="section">
+      <h2>實際 SQL 原始碼</h2>
+      <pre class="code"><code>CREATE PROCEDURE `sp_get_user_profile`(IN p_user_id INT)
+BEGIN
+    CALL `sp_require_active_user`(p_user_id);
+    SELECT * FROM `v_user_roles` WHERE `user_id` = p_user_id;
+END</code></pre>
+    </section>
+
+    <nav class="prev-next">
+      <a href="sp_revoke_auth_token.html">&larr; sp_revoke_auth_token</a>
+      <a href="sp_admin_list_users.html">sp_admin_list_users &rarr;</a>
+    </nav>
+  </div>
+</body>
+</html>

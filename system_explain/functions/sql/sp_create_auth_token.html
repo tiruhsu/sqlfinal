@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>sp_create_auth_token - SQL 單元文件</title>
+  <link rel="stylesheet" href="../../assets/doc.css">
+</head>
+<body>
+  <div class="container">
+    <nav class="breadcrumbs">
+      <a href="../../index.html">系統總覽</a> /
+      <a href="../../modules/user_subsystem.html">使用者與單位管理子系統（User &amp; Unit Subsystem）</a> /
+      <span>sp_create_auth_token</span>
+    </nav>
+
+    <header class="header">
+      <h1>sp_create_auth_token</h1>
+      <p><strong>類型：</strong>Stored Procedure ｜ <strong>來源檔案：</strong><code>user_subsystem.sql</code></p>
+      <p>清除過期憑證並寫入新的 SHA-256 Token 雜湊與到期時間（預設 8 小時）。</p>
+    </header>
+
+    <section class="section">
+      <h2>呼叫鏈（Call Chain）</h2>
+      <p>由 PHP 登入路由在密碼驗證成功後呼叫。</p>
+    </section>
+
+    <section class="section">
+      <h2>執行流程</h2>
+      <div class="flow-strip"><div class="flow-step">清理已過期 AUTH_TOKEN</div><div class="flow-step">計算 expires_at (預設 8 小時)</div><div class="flow-step">INSERT AUTH_TOKEN</div><div class="flow-step">回傳 expires_at</div></div>
+    </section>
+
+    <section class="section">
+      <h2>輸入規格（Input）</h2>
+      <table><thead><tr><th>參數 / 來源</th><th>型別</th><th>說明</th></tr></thead><tbody><tr><td><code>p_user_id</code> (IN)</td><td>INT</td><td>預存程序輸入參數</td></tr><tr><td><code>p_token_hash</code> (IN)</td><td>CHAR(64)</td><td>預存程序輸入參數</td></tr><tr><td><code>p_ttl_hours</code> (IN)</td><td>INT</td><td>預存程序輸入參數</td></tr></tbody></table>
+    </section>
+
+    <section class="section">
+      <h2>輸出與副作用（Output）</h2>
+      <table><thead><tr><th>輸出項目 / 欄位</th><th>型別 / 結構</th><th>說明</th></tr></thead><tbody><tr><td><code>expires_at</code></td><td>DATETIME</td><td>新憑證的到期時間</td></tr></tbody></table>
+    </section>
+
+    <section class="section">
+      <h2>錯誤與例外處理（Errors）</h2>
+      <p>無自訂 <code>SIGNAL 45000</code> 錯誤，僅受 MySQL 內建約束保護。</p>
+    </section>
+
+    
+
+    <section class="section">
+      <h2>相關技術標籤</h2>
+      <div class="pills"><a class="pill" href="../../tech.html#sha256-token">SHA-256 Token 雜湊</a></div>
+    </section>
+
+    <section class="section">
+      <h2>實際 SQL 原始碼</h2>
+      <pre class="code"><code>CREATE PROCEDURE `sp_create_auth_token`(
+    IN p_user_id INT,
+    IN p_token_hash CHAR(64),
+    IN p_ttl_hours INT
+)
+BEGIN
+    DECLARE v_expires DATETIME;
+    DELETE FROM `AUTH_TOKEN` WHERE `expires_at` &lt;= NOW();
+    SET v_expires = DATE_ADD(NOW(), INTERVAL COALESCE(NULLIF(p_ttl_hours, 0), 8) HOUR);
+    INSERT INTO `AUTH_TOKEN` (`token_hash`, `user_id`, `expires_at`)
+    VALUES (p_token_hash, p_user_id, v_expires);
+    SELECT v_expires AS `expires_at`;
+END</code></pre>
+    </section>
+
+    <nav class="prev-next">
+      <a href="sp_get_login_user.html">&larr; sp_get_login_user</a>
+      <a href="sp_resolve_auth_token.html">sp_resolve_auth_token &rarr;</a>
+    </nav>
+  </div>
+</body>
+</html>

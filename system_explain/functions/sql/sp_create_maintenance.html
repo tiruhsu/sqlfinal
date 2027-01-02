@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>sp_create_maintenance - SQL 單元文件</title>
+  <link rel="stylesheet" href="../../assets/doc.css">
+</head>
+<body>
+  <div class="container">
+    <nav class="breadcrumbs">
+      <a href="../../index.html">系統總覽</a> /
+      <a href="../../modules/equipment_subsystem.html">設備管理與維修子系統（Equipment &amp; Maintenance Subsystem）</a> /
+      <span>sp_create_maintenance</span>
+    </nav>
+
+    <header class="header">
+      <h1>sp_create_maintenance</h1>
+      <p><strong>類型：</strong>Stored Procedure ｜ <strong>來源檔案：</strong><code>equipment_subsystem.sql</code></p>
+      <p>為本人保管且非「報廢申請中」的設備新增一筆報修紀錄（預設狀態為「待維修」）。</p>
+    </header>
+
+    <section class="section">
+      <h2>呼叫鏈（Call Chain）</h2>
+      <p>由 PHP 維修路由（<code>POST /api/equipment/{property_id}/maintenance</code>）呼叫。</p>
+    </section>
+
+    <section class="section">
+      <h2>執行流程</h2>
+      <div class="flow-strip"><div class="flow-step">CALL sp_require_role(&#x27;財產保管人&#x27;)</div><div class="flow-step">驗證報修日期、故障原因與維修狀態</div><div class="flow-step">START TRANSACTION + FOR UPDATE 檢查設備存在、本人保管且非報廢中</div><div class="flow-step">INSERT EQUIPMENT_MAINTENANCE（觸發 trg_maintenance_bi）並 COMMIT</div></div>
+    </section>
+
+    <section class="section">
+      <h2>輸入規格（Input）</h2>
+      <table><thead><tr><th>參數 / 來源</th><th>型別</th><th>說明</th></tr></thead><tbody><tr><td><code>p_actor_id</code> (IN)</td><td>INT</td><td>預存程序輸入參數</td></tr><tr><td><code>p_property_id</code> (IN)</td><td>VARCHAR(30)</td><td>預存程序輸入參數</td></tr><tr><td><code>p_repair_date</code> (IN)</td><td>DATE</td><td>預存程序輸入參數</td></tr><tr><td><code>p_fault_reason</code> (IN)</td><td>TEXT</td><td>預存程序輸入參數</td></tr><tr><td><code>p_repair_content</code> (IN)</td><td>TEXT</td><td>預存程序輸入參數</td></tr><tr><td><code>p_repair_status</code> (IN)</td><td>VARCHAR(20)</td><td>預存程序輸入參數</td></tr><tr><td><code>p_completion_date</code> (IN)</td><td>DATE</td><td>預存程序輸入參數</td></tr></tbody></table>
+    </section>
+
+    <section class="section">
+      <h2>輸出與副作用（Output）</h2>
+      <table><thead><tr><th>輸出項目 / 欄位</th><th>型別 / 結構</th><th>說明</th></tr></thead><tbody><tr><td>新建維修紀錄</td><td>1 筆</td><td>repair_id, property_id, repair_date, fault_reason, repair_content, repair_status, completion_date</td></tr></tbody></table>
+    </section>
+
+    <section class="section">
+      <h2>錯誤與例外處理（Errors）</h2>
+      <table><thead><tr><th>狀態碼 / 錯誤類型</th><th>觸發條件與訊息</th></tr></thead><tbody><tr><td>HTTP 422 / SQLSTATE 45000</td><td>報修日期不可為空</td></tr><tr><td>HTTP 422 / SQLSTATE 45000</td><td>故障原因不可為空白</td></tr><tr><td>HTTP 422 / SQLSTATE 45000</td><td>無效的維修狀態</td></tr><tr><td>HTTP 404 / SQLSTATE 45000</td><td>查無此財產編號之設備</td></tr><tr><td>HTTP 403 / SQLSTATE 45000</td><td>您無權存取或操作非本人保管之設備</td></tr><tr><td>HTTP 409 / SQLSTATE 45000</td><td>此設備目前為「報廢申請中」，禁止新增維修紀錄</td></tr></tbody></table>
+    </section>
+
+    
+
+    <section class="section">
+      <h2>相關技術標籤</h2>
+      <div class="pills"><a class="pill" href="../../tech.html#sql-transaction">SQL Transaction 交易</a><a class="pill" href="../../tech.html#for-update">SELECT ... FOR UPDATE</a><a class="pill" href="../../tech.html#signal-45000">SIGNAL SQLSTATE &#x27;45000&#x27;</a></div>
+    </section>
+
+    <section class="section">
+      <h2>實際 SQL 原始碼</h2>
+      <pre class="code"><code>CREATE PROCEDURE `sp_create_maintenance`(
+    IN p_actor_id INT,
+    IN p_property_id VARCHAR(30),
+    IN p_repair_date DATE,
+    IN p_fault_reason TEXT,
+    IN p_repair_content TEXT,
+    IN p_repair_status VARCHAR(20),
+    IN p_completion_date DATE
+)
+BEGIN
+    DECLARE v_custodian INT;
+    DECLARE v_eq_status VARCHAR(20);
+    DECLARE v_reason TEXT;
+    DECLARE v_content TEXT;
+    DECLARE v_status VARCHAR(20);
+    DECLARE v_repair_id INT;
+    DECLARE EXIT HANDLER FOR SQLEXCEPTION, SQLSTATE &#x27;01000&#x27; BEGIN ROLLBACK; RESIGNAL; END;
+
+    CALL `sp_require_role`(p_actor_id, &#x27;財產保管人&#x27;);
+
+    SET v_reason = TRIM(COALESCE(p_fault_reason, &#x27;&#x27;));
+    SET v_content = NULLIF(TRIM(COALESCE(p_repair_content, &#x27;&#x27;)), &#x27;&#x27;);
+    SET v_status = COALESCE(NULLIF(TRIM(COALESCE(p_repair_status, &#x27;&#x27;)), &#x27;&#x27;), &#x27;待維修&#x27;);
+
+    IF p_repair_date IS NULL THEN
+        SIGNAL SQLSTATE &#x27;45000&#x27; SET MESSAGE_TEXT = &#x27;[422] 報修日期不可為空&#x27;;
+    END IF;
+    IF v_reason = &#x27;&#x27; THEN
+        SIGNAL SQLSTATE &#x27;45000&#x27; SET MESSAGE_TEXT = &#x27;[422] 故障原因不可為空白&#x27;;
+    END IF;
+    IF v_status NOT IN (&#x27;待維修&#x27;, &#x27;維修中&#x27;, &#x27;已完成&#x27;) THEN
+        SIGNAL SQLSTATE &#x27;45000&#x27; SET MESSAGE_TEXT = &#x27;[422] 無效的維修狀態&#x27;;
+    END IF;
+
+    START TRANSACTION;
+    SELECT `custodian_id`, `status` INTO v_custodian, v_eq_status
+      FROM `EQUIPMENT` WHERE `property_id` = p_property_id FOR UPDATE;
+    IF v_custodian IS NULL THEN
+        SIGNAL SQLSTATE &#x27;45000&#x27; SET MESSAGE_TEXT = &#x27;[404] 查無此財產編號之設備&#x27;;
+    END IF;
+    IF v_custodian &lt;&gt; p_actor_id THEN
+        SIGNAL SQLSTATE &#x27;45000&#x27; SET MESSAGE_TEXT = &#x27;[403] 您無權存取或操作非本人保管之設備&#x27;;
+    END IF;
+    IF v_eq_status = &#x27;報廢申請中&#x27; THEN
+        SIGNAL SQLSTATE &#x27;45000&#x27; SET MESSAGE_TEXT = &#x27;[409] 此設備目前為「報廢申請中」，禁止新增維修紀錄&#x27;;
+    END IF;
+
+    INSERT INTO `EQUIPMENT_MAINTENANCE` (
+        `property_id`, `repair_date`, `fault_reason`, `repair_content`, `repair_status`, `completion_date`
+    ) VALUES (
+        p_property_id, p_repair_date, v_reason, v_content, v_status, p_completion_date
+    );
+    SET v_repair_id = LAST_INSERT_ID();
+    COMMIT;
+
+    SELECT `repair_id`, `property_id`, `repair_date`, `fault_reason`,
+           `repair_content`, `repair_status`, `completion_date`
+      FROM `EQUIPMENT_MAINTENANCE`
+     WHERE `repair_id` = v_repair_id;
+END</code></pre>
+    </section>
+
+    <nav class="prev-next">
+      <a href="sp_get_equipment_maintenance.html">&larr; sp_get_equipment_maintenance</a>
+      <a href="sp_update_maintenance.html">sp_update_maintenance &rarr;</a>
+    </nav>
+  </div>
+</body>
+</html>

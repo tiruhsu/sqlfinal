@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>sp_require_active_user - SQL 單元文件</title>
+  <link rel="stylesheet" href="../../assets/doc.css">
+</head>
+<body>
+  <div class="container">
+    <nav class="breadcrumbs">
+      <a href="../../index.html">系統總覽</a> /
+      <a href="../../modules/user_subsystem.html">使用者與單位管理子系統（User &amp; Unit Subsystem）</a> /
+      <span>sp_require_active_user</span>
+    </nav>
+
+    <header class="header">
+      <h1>sp_require_active_user</h1>
+      <p><strong>類型：</strong>Stored Procedure ｜ <strong>來源檔案：</strong><code>user_subsystem.sql</code></p>
+      <p>共用前置檢查：驗證指定 user_id 存在且 is_active = 1，否則拋出 [401] 錯誤。</p>
+    </header>
+
+    <section class="section">
+      <h2>呼叫鏈（Call Chain）</h2>
+      <p>由 <code>sp_require_manager</code>、<code>sp_get_user_profile</code>、<code>sp_update_my_profile</code>、<code>sp_get_password_hash</code>、<code>sp_change_my_password</code> 內部呼叫。</p>
+    </section>
+
+    <section class="section">
+      <h2>執行流程</h2>
+      <div class="flow-strip"><div class="flow-step">查詢 USER_ACCOUNT.is_active</div><div class="flow-step">若為 NULL 或非 1 則 SIGNAL 45000 [401]</div></div>
+    </section>
+
+    <section class="section">
+      <h2>輸入規格（Input）</h2>
+      <table><thead><tr><th>參數 / 來源</th><th>型別</th><th>說明</th></tr></thead><tbody><tr><td><code>p_user_id</code> (IN)</td><td>INT</td><td>預存程序輸入參數</td></tr></tbody></table>
+    </section>
+
+    <section class="section">
+      <h2>輸出與副作用（Output）</h2>
+      <table><thead><tr><th>輸出項目 / 欄位</th><th>型別 / 結構</th><th>說明</th></tr></thead><tbody><tr><td>無結果集</td><td>Void</td><td>驗證通過即正常返回</td></tr></tbody></table>
+    </section>
+
+    <section class="section">
+      <h2>錯誤與例外處理（Errors）</h2>
+      <table><thead><tr><th>狀態碼 / 錯誤類型</th><th>觸發條件與訊息</th></tr></thead><tbody><tr><td>HTTP 401 / SQLSTATE 45000</td><td>帳號不存在或已停用，請重新登入</td></tr></tbody></table>
+    </section>
+
+    
+
+    <section class="section">
+      <h2>相關技術標籤</h2>
+      <div class="pills"><a class="pill" href="../../tech.html#signal-45000">SIGNAL SQLSTATE &#x27;45000&#x27;</a></div>
+    </section>
+
+    <section class="section">
+      <h2>實際 SQL 原始碼</h2>
+      <pre class="code"><code>CREATE PROCEDURE `sp_require_active_user`(IN p_user_id INT)
+BEGIN
+    DECLARE v_active TINYINT(1);
+    SELECT `is_active` INTO v_active FROM `USER_ACCOUNT` WHERE `user_id` = p_user_id;
+    IF v_active IS NULL OR v_active &lt;&gt; 1 THEN
+        SIGNAL SQLSTATE &#x27;45000&#x27; SET MESSAGE_TEXT = &#x27;[401] 帳號不存在或已停用，請重新登入&#x27;;
+    END IF;
+END</code></pre>
+    </section>
+
+    <nav class="prev-next">
+      <a href="v_user_roles.html">&larr; v_user_roles</a>
+      <a href="sp_require_manager.html">sp_require_manager &rarr;</a>
+    </nav>
+  </div>
+</body>
+</html>

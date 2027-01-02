@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>sqlfinal 系統架構與模組總覽</title>
+  <link rel="stylesheet" href="./assets/doc.css">
+  <style>
+    .arch-diagram {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      margin: 1rem 0;
+    }
+    .arch-layer {
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 0.9rem 1.1rem;
+      background: #f8fafc;
+    }
+    .arch-layer--client { border-left: 5px solid #0284c7; background: #f0f9ff; }
+    .arch-layer--web { border-left: 5px solid #4f46e5; background: #eef2ff; }
+    .arch-layer--php { border-left: 5px solid #7c3aed; background: #f5f3ff; }
+    .arch-layer--sp { border-left: 5px solid #0d9488; background: #f0fdfa; }
+    .arch-layer--db { border-left: 5px solid #d97706; background: #fffbeb; }
+    .arch-layer-title {
+      font-weight: 600;
+      font-size: 0.95rem;
+      color: #0f172a;
+      margin-bottom: 0.35rem;
+    }
+    .arch-layer-meta {
+      font-size: 0.85rem;
+      color: #475569;
+      margin: 0;
+    }
+    .arch-arrow {
+      text-align: center;
+      color: #64748b;
+      font-size: 0.85rem;
+      font-weight: 600;
+      line-height: 1;
+    }
+    .arch-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      margin-top: 0.5rem;
+    }
+    .arch-badge {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 4px;
+      padding: 0.15rem 0.45rem;
+      font-size: 0.75rem;
+      color: #334155;
+    }
+    .cta-box {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      flex-wrap: wrap;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      border-radius: 8px;
+      padding: 1rem 1.25rem;
+      margin-top: 1rem;
+    }
+    .cta-link {
+      display: inline-block;
+      background: #1e3a8a;
+      color: #ffffff !important;
+      padding: 0.45rem 0.9rem;
+      border-radius: 6px;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+    .cta-link:hover {
+      background: #1e40af;
+      text-decoration: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="header">
+      <h1>sqlfinal 財產設備與稽核管理系統 — 技術文件總覽</h1>
+      <p>PHP 8.3 + Apache + MySQL 8.4（Stored Procedures / Views / Triggers）分層架構與八大模組完整說明</p>
+      <div class="pills">
+        <a class="pill" href="#overview">系統定位</a>
+        <a class="pill" href="#architecture">分層架構圖</a>
+        <a class="pill" href="#modules">八大模組總表</a>
+        <a class="pill" href="#roles">角色與權限矩陣</a>
+        <a class="pill" href="./tech.html">關鍵技術專章（19 項）</a>
+      </div>
+    </header>
+
+    <nav class="breadcrumbs" aria-label="麵包屑導覽">
+      <strong>首頁（系統總覽）</strong> / <a href="./tech.html">關鍵技術專章</a>
+    </nav>
+
+    <section id="overview" class="section anchor">
+      <h2>一、系統定位與核心設計原則</h2>
+      <p>
+        <strong>sqlfinal</strong> 是一套校園／機關財產設備全生命週期管理系統，涵蓋使用者與單位權限、設備建檔與異動履歷、維修紀錄、年度稽核與缺失複查、報廢申請與核定、系統公告及多角色儀表板統計。
+      </p>
+      <p>
+        本系統採用<strong>「薄 PHP API 層 ＋ 厚 MySQL 8.4 資料庫邏輯層」</strong>設計：PHP 端（<code>public/index.php</code>、<code>src/*.php</code>）僅負責 HTTP 路由、CORS、Bearer Token 雜湊驗證、JSON 輸入格式檢查、例外轉碼與輸出格式化；所有核心交易一致性、鎖定控制（<code>FOR UPDATE</code>）、狀態機檢核、商業規則驗證（<code>SIGNAL SQLSTATE '45000'</code>）與聚合查詢皆封裝於 MySQL 8.4 的 Stored Procedures、Views 與 Triggers 之中。
+      </p>
+      <div class="cta-box">
+        <div>
+          <strong>想深入了解底層實作細節？</strong>
+          <div style="font-size: 0.85rem; color: #475569;">
+            完整收錄 PDO 預處理、bcrypt、SHA-256 Token、交易鎖定、JSON_TABLE、弱實體與 ONLY_FULL_GROUP_BY 等 19 項關鍵技術。
+          </div>
+        </div>
+        <a class="cta-link" href="./tech.html">前往關鍵技術專章 &rarr;</a>
+      </div>
+    </section>
+
+    <section id="architecture" class="section anchor">
+      <h2>二、系統分層架構圖（Layered Architecture）</h2>
+      <p>下列架構圖呈現請求從瀏覽器進入系統，經由 Apache 重寫、PHP 8.3 API 路由與共用函式層，最終進入 MySQL 8.4 資料庫程式層與 InnoDB 儲存引擎的完整資料流。</p>
+
+      <div class="arch-diagram" role="region" aria-label="sqlfinal 分層架構圖">
+        <div class="arch-layer arch-layer--client">
+          <div class="arch-layer-title">1. 前端呈現層（Client / SPA）</div>
+          <p class="arch-layer-meta"><code>public/index.html</code>、<code>public/assets/css/*</code>、<code>public/assets/js/*</code> — 透過 <code>fetch()</code> 呼叫 <code>/api/*</code> 並於 Header 夾帶 <code>Authorization: Bearer &lt;token&gt;</code>。</p>
+          <div class="arch-badges">
+            <span class="arch-badge">JSON REST Client</span>
+            <span class="arch-badge">Bearer Token 驗證</span>
+            <span class="arch-badge">多角色動態介面</span>
+          </div>
+        </div>
+
+        <div class="arch-arrow">&darr; HTTP / HTTPS（CORS 預檢與授權標頭轉發） &darr;</div>
+
+        <div class="arch-layer arch-layer--web">
+          <div class="arch-layer-title">2. Web 伺服器與路由重寫層（Apache + .htaccess）</div>
+          <p class="arch-layer-meta"><code>public/.htaccess</code> — 使用 <code>mod_rewrite</code> 將 <code>^api(/.*)?$</code> 導向 <code>public/index.php</code>，並顯式保留 <code>HTTP_AUTHORIZATION</code> 環境變數。</p>
+          <div class="arch-badges">
+            <span class="arch-badge">DirectoryIndex index.html</span>
+            <span class="arch-badge">mod_rewrite [QSA,L]</span>
+            <span class="arch-badge">E=HTTP_AUTHORIZATION</span>
+          </div>
+        </div>
+
+        <div class="arch-arrow">&darr; PHP-Apache SAPI &darr;</div>
+
+        <div class="arch-layer arch-layer--php">
+          <div class="arch-layer-title">3. PHP 8.3 API 路由與共用函式層（Application Layer）</div>
+          <p class="arch-layer-meta"><code>public/index.php</code>、<code>src/db.php</code>、<code>src/auth.php</code>、<code>src/response.php</code> — 處理 CORS、請求解析、角色守衛、PDO 呼叫封裝、<code>SQLSTATE '45000'</code> 對應 HTTP 狀態碼與回傳資料型別正規化。</p>
+          <div class="arch-badges">
+            <span class="arch-badge">PDO (EMULATE_PREPARES=false)</span>
+            <span class="arch-badge">bcrypt + SHA-256 Token</span>
+            <span class="arch-badge">call_sp / call_sp_all / call_sp_out</span>
+          </div>
+        </div>
+
+        <div class="arch-arrow">&darr; MySQL Native Prepared Statements（CALL sp_*） &darr;</div>
+
+        <div class="arch-layer arch-layer--sp">
+          <div class="arch-layer-title">4. MySQL 8.4 資料庫邏輯層（Stored Procedures / Views / Triggers）</div>
+          <p class="arch-layer-meta">五大 SQL 子系統檔案 — 封裝所有 CRUD、跨表交易（<code>START TRANSACTION</code> + <code>FOR UPDATE</code>）、<code>JSON_TABLE</code> 批次解析、自動稽核/異動觸發器與 <code>ONLY_FULL_GROUP_BY</code> 相容統計檢視。</p>
+          <div class="arch-badges">
+            <span class="arch-badge">SIGNAL SQLSTATE '45000'</span>
+            <span class="arch-badge">OUT 參數 &amp; 多結果集</span>
+            <span class="arch-badge">Triggers &amp; Views</span>
+          </div>
+        </div>
+
+        <div class="arch-arrow">&darr; InnoDB ACID 儲存與外鍵約束 &darr;</div>
+
+        <div class="arch-layer arch-layer--db">
+          <div class="arch-layer-title">5. 資料持久層（MySQL 8.4 InnoDB Schema）</div>
+          <p class="arch-layer-meta"><code>init.sql</code> — <code>utf8mb4_unicode_ci</code> 編碼、主鍵與複合主鍵弱實體（<code>equipment_change_log</code>、<code>audit_defect</code>）、外鍵 <code>ON DELETE RESTRICT / CASCADE / SET NULL</code> 與檢核約束。</p>
+          <div class="arch-badges">
+            <span class="arch-badge">utf8mb4_unicode_ci</span>
+            <span class="arch-badge">弱實體複合主鍵</span>
+            <span class="arch-badge">FK 參照完整性</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="modules" class="section anchor">
+      <h2>三、八大模組總表</h2>
+      <p>以下列出系統八個核心模組的職責、主要輸入、主要輸出，以及對應的詳細文件頁面連結：</p>
+
+      <table class="table">
+        <thead>
+          <tr>
+            <th>模組名稱</th>
+            <th>核心職責與功能說明</th>
+            <th>主要輸入（Inputs）</th>
+            <th>主要輸出（Outputs）</th>
+            <th>詳細文件</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>1. PHP 共用核心層</strong><br><code>src/db.php</code><br><code>src/auth.php</code><br><code>src/response.php</code></td>
+            <td>管理單例 PDO 連線、封裝 Stored Procedure 呼叫（單結果集／多結果集／OUT 參數）、解析 Bearer Token 與角色守衛、統一 JSON 輸出與 <code>SQLSTATE '45000'</code> 例外轉碼。</td>
+            <td>環境變數（<code>DB_*</code>）、HTTP <code>Authorization</code> / <code>X-User-Id</code> 標頭、SQL 與參數陣列、<code>PDOException</code>。</td>
+            <td><code>PDO</code> 實例、格式化的陣列與 JSON 回應、精準 HTTP 狀態碼（200/201/401/403/404/409/422/500）。</td>
+            <td><a href="./modules/common_php.html">檢視模組文件</a></td>
+          </tr>
+          <tr>
+            <td><strong>2. API 入口與路由層</strong><br><code>public/index.php</code><br><code>public/.htaccess</code></td>
+            <td>透過 Apache <code>.htaccess</code> 攔截 <code>/api/*</code> 請求，統一處理 CORS 預檢、JSON 請求體與日期格式驗證，並將各端點分派至對應 MySQL Stored Procedures。</td>
+            <td>HTTP Method、Request URI、Query String、JSON Body、Bearer Token。</td>
+            <td>RESTful JSON 回應（健康檢查、登入憑證、各子系統查詢與異動結果）或錯誤訊息。</td>
+            <td><a href="./modules/router_index.html">檢視模組文件</a></td>
+          </tr>
+          <tr>
+            <td><strong>3. 資料表結構與初始化</strong><br><code>init.sql</code><br><code>seed_dev.sql</code></td>
+            <td>定義全系統 InnoDB 資料表、主鍵與複合主鍵（弱實體）、外鍵動作（<code>RESTRICT</code> / <code>CASCADE</code> / <code>SET NULL</code>）、索引、<code>utf8mb4_unicode_ci</code> 編碼與開發測試種子資料。</td>
+            <td>MySQL 8.4 初始化腳本執行（DDL 與 Seed DML）。</td>
+            <td>完整的 <code>app_db</code> 資料庫結構、參照完整性規則與初始測試帳號／設備資料。</td>
+            <td><a href="./modules/schema_init.html">檢視模組文件</a></td>
+          </tr>
+          <tr>
+            <td><strong>4. 使用者與單位子系統</strong><br><code>user_subsystem.sql</code></td>
+            <td>管理單位（<code>unit</code>）、使用者帳號與三種角色（Custodian、Manager、Handler）、Token 驗證（<code>auth_token</code>）與個人資料查詢／更新。</td>
+            <td>登入帳號密碼、SHA-256 Token 雜湊、使用者 ID、角色設定與單位條件。</td>
+            <td>使用者完整資訊與角色旗標、有效單位清單、保管人清單與 Token 驗證結果。</td>
+            <td><a href="./modules/user_subsystem.html">檢視模組文件</a></td>
+          </tr>
+          <tr>
+            <td><strong>5. 設備與維修子系統</strong><br><code>equipment_subsystem.sql</code></td>
+            <td>負責財產設備建檔、查詢（含年限到期計算）、屬性更新與自動異動履歷（<code>equipment_change_log</code>）、設備報修申請、維修進度更新與結案。</td>
+            <td>財產編號、設備規格、購置日期與使用年限、保管人／位置異動資料、故障原因與維修內容。</td>
+            <td>設備明細與到期旗標（<code>expiry_date</code> / <code>is_expired</code>）、異動序號紀錄、維修單狀態與清單。</td>
+            <td><a href="./modules/equipment_subsystem.html">檢視模組文件</a></td>
+          </tr>
+          <tr>
+            <td><strong>6. 年度稽核與缺失子系統</strong><br><code>inspection_subsystem.sql</code></td>
+            <td>管理年度稽核任務建立、透過 <code>JSON_TABLE</code> 批次指派稽核設備、現場稽核登錄、缺失項（<code>audit_defect</code> 弱實體）建立、保管人改善回報、複查結案與任務進度統計。</td>
+            <td>學年度與起訖日期、JSON 設備清單、稽核結果、缺失類型與改善期限、改善說明與複查意見。</td>
+            <td>稽核任務進度摘要、稽核結果多結果集（主表＋缺失明細）、逾期天數與狀態流轉結果。</td>
+            <td><a href="./modules/inspection_subsystem.html">檢視模組文件</a></td>
+          </tr>
+          <tr>
+            <td><strong>7. 報廢申請與核定子系統</strong><br><code>scrap_subsystem.sql.sql</code></td>
+            <td>處理保管人提出設備報廢申請（留存設備快照）、業務承辦人審核（核准／退回）、核定通知與報廢完成登錄，並聯動更新設備狀態與鎖定防重複申請。</td>
+            <td>財產編號、報廢原因、申請人 ID、審核結果與意見、核定／完成日期。</td>
+            <td>報廢申請單編號（<code>OUT</code> 參數）、含進度階段（<code>progress</code>）的報廢清單與設備狀態同步更新。</td>
+            <td><a href="./modules/scrap_subsystem.html">檢視模組文件</a></td>
+          </tr>
+          <tr>
+            <td><strong>8. 公告與儀表板子系統</strong><br><code>announcement_subsystem.sql</code><br><code>dashboard_subsystem.sql</code></td>
+            <td>提供系統公告發布、有效期判斷（<code>is_effective</code>）與管理，並依角色（保管人／管理員／承辦人）彙整設備、維修、稽核缺失與報廢待辦統計數據。</td>
+            <td>公告類型、標題內容與起訖日、登入者 ID 與角色權限、統計篩選條件。</td>
+            <td>有效／全部公告清單、各角色專屬儀表板 KPI 計數物件（整數統計欄位）。</td>
+            <td><a href="./modules/announcement_dashboard.html">檢視模組文件</a></td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="roles" class="section anchor">
+      <h2>四、系統角色與權限分工</h2>
+      <p>系統透過 <code>src/auth.php</code> 的 <code>require_role()</code> 與資料庫端 Stored Procedure 雙重把關，支援單一帳號同時擁有多個角色旗標：</p>
+      <table class="table">
+        <thead>
+          <tr>
+            <th>角色代碼</th>
+            <th>中文名稱</th>
+            <th>主要操作權限</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>custodian</code></td>
+            <td>財產保管人</td>
+            <td>查詢個人名下設備、提出設備報修、填報稽核缺失改善內容、提出設備報廢申請、檢視個人儀表板與有效公告。</td>
+          </tr>
+          <tr>
+            <td><code>manager</code></td>
+            <td>財產管理員</td>
+            <td>管理單位與使用者帳號、建立／異動設備基本資料、管理維修進度、發起年度稽核任務與執行現場稽核／複查、發布系統公告。</td>
+          </tr>
+          <tr>
+            <td><code>handler</code></td>
+            <td>報廢業務承辦人</td>
+            <td>審查報廢申請（核准或退回）、登錄核定通知日與報廢完成日、檢視報廢待辦統計儀表板。</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <footer class="section" style="text-align: center; color: #64748b; font-size: 0.85rem;">
+      sqlfinal 系統技術文件 &bull; <a href="./tech.html">檢視 19 項關鍵技術專章</a>
+    </footer>
+  </div>
+</body>
+</html>

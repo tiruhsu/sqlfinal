@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>資料庫綱要初始化模組（Schema &amp; Init） - 模組文件</title>
+  <link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+  <div class="container">
+    <nav class="breadcrumbs">
+      <a href="../index.html">系統總覽</a> /
+      <span>資料庫綱要初始化模組（Schema &amp; Init）</span>
+    </nav>
+
+    <header class="header">
+      <h1>資料庫綱要初始化模組（Schema &amp; Init）</h1>
+      <p><strong>對應檔案：</strong><code>init.sql</code> ｜ <strong>單元總數：</strong>3 項</p>
+      <p>定義高雄大學設備管理系統 14 張核心資料表、字元集與校對規則（utf8mb4_unicode_ci）、外鍵參考完整性、弱個體複合主鍵，以及報廢申請單一未結案觸發器。</p>
+    </header>
+
+    <section class="section">
+      <h2>模組運作流程</h2>
+      <div class="flow-strip"><div class="flow-step">建立 app_db (utf8mb4_unicode_ci)</div><div class="flow-step">建立 14 張 InnoDB 資料表</div><div class="flow-step">套用外鍵與 CHECK 約束</div><div class="flow-step">建立報廢防重複觸發器</div></div>
+    </section>
+
+    <section class="section">
+      <h2>包含單元清單</h2>
+      <table><thead><tr><th>單元名稱</th><th>類型</th><th>功能摘要</th></tr></thead><tbody><tr><td><a href="../functions/sql/init_tables.html"><code>init_tables</code></a></td><td>Schema / DDL</td><td>定義高雄大學設備管理系統完整 14 張 InnoDB 資料表、字元集 utf8mb4_unicode_ci、使用者重疊特殊化子類別、弱個體複合主鍵、外鍵連鎖規則與 CHECK 約束。</td></tr><tr><td><a href="../functions/sql/trg_scrap_single_active_insert.html"><code>trg_scrap_single_active_insert</code></a></td><td>Trigger (BEFORE INSERT)</td><td>於新增 SCRAP_APPLICATION 前檢查：同一設備同時至多只能有一筆未結案（待審核，或已核可但未完成報廢）的報廢申請。</td></tr><tr><td><a href="../functions/sql/trg_scrap_single_active_update.html"><code>trg_scrap_single_active_update</code></a></td><td>Trigger (BEFORE UPDATE)</td><td>於更新 SCRAP_APPLICATION 前檢查（排除自身 application_id）：防止將既有紀錄改為與另一筆未結案報廢申請衝突。</td></tr></tbody></table>
+    </section>
+
+    <section class="section">
+      <h2>使用到的核心技術</h2>
+      <div class="pills"><a class="pill" href="../tech.html#utf8mb4-collation">utf8mb4_unicode_ci</a><a class="pill" href="../tech.html#fk-actions">外鍵 ON UPDATE / DELETE</a><a class="pill" href="../tech.html#weak-entity">弱個體與複合主鍵</a><a class="pill" href="../tech.html#triggers">MySQL Triggers 觸發器</a><a class="pill" href="../tech.html#signal-45000">SIGNAL SQLSTATE &#x27;45000&#x27;</a></div>
+      <p style="margin-top: 0.75rem;"><a href="../tech.html">查看完整技術參考手冊 &rarr;</a></p>
+    </section>
+
+    <nav class="prev-next">
+      <a href="../index.html">&larr; 返回系統總覽</a>
+      <a href="user_subsystem.html">使用者與單位管理子系統 &rarr;</a>
+    </nav>
+  </div>
+</body>
+</html>

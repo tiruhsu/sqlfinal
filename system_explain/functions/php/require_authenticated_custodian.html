@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>require_authenticated_custodian() - 系統技術說明書</title>
+  <link rel="stylesheet" href="../../assets/doc.css">
+</head>
+<body>
+  <div class="container">
+    <nav class="breadcrumbs" aria-label="麵包屑導覽">
+      <a href="../../index.html">首頁</a><span class="sep">/</span><a href="../../modules/common_php.html">PHP 共用函式庫</a><span class="sep">/</span><span>require_authenticated_custodian()</span>
+    </nav>
+
+    <header class="header">
+      <h1>require_authenticated_custodian()</h1>
+      <p>一步完成登入驗證與財產保管人（CUSTODIAN）角色檢查的便捷守衛函式。</p>
+      <div class="header-meta"><span><strong>所屬模組：</strong>PHP 共用函式庫</span><span><strong>來源檔案：</strong>src/auth.php (L86-L92)</span><span><strong>層級：</strong>PHP 後端層</span></div>
+    </header>
+
+    <section class="section">
+      <h2>呼叫鏈與技術標籤</h2>
+      <div class="call-chain"><span>Equipment / Maintenance / Scrap Apply / Defect Report 路由</span> <span class="arrow">→</span> <span>require_authenticated_custodian($pdo)</span> <span class="arrow">→</span> <span>require_authenticated_user($pdo)</span> <span class="arrow">→</span> <span>檢查 is_custodian</span></div>
+      <h3>相關關鍵技術</h3>
+      <div class="pills">
+  <a class="pill" href="../../tech.html#sha256-token">SHA-256 Token 雜湊</a>
+</div>
+    </section>
+
+    <section class="section">
+      <h2>執行流程</h2>
+      <div class="flow-strip">
+  <div class="flow-step"><span class="step-num">Step 1</span><span class="step-title">驗證登入身分</span><span class="step-desc">呼叫 require_authenticated_user($pdo) 取得使用者資料。</span></div>
+  <div class="flow-step"><span class="step-num">Step 2</span><span class="step-title">檢查保管人旗標</span><span class="step-desc">若 empty($user[&#x27;is_custodian&#x27;])，回傳 403 並說明缺少 CUSTODIAN 權限。</span></div>
+  <div class="flow-step"><span class="step-num">Step 3</span><span class="step-title">回傳使用者</span><span class="step-desc">驗證通過後回傳完整使用者陣列。</span></div>
+</div>
+    </section>
+
+    <section class="section">
+      <h2>輸入參數</h2>
+      <table>
+  <thead>
+    <tr>
+      <th>參數 / 來源</th>
+      <th>型別 / 格式</th>
+      <th>說明</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>$pdo</code></td>
+      <td><code>PDO</code></td>
+      <td>資料庫 PDO 連線。</td>
+    </tr>
+  </tbody>
+</table>
+    </section>
+
+    <section class="section">
+      <h2>輸出結果</h2>
+      <table>
+  <thead>
+    <tr>
+      <th>輸出項目</th>
+      <th>型別 / 狀態碼</th>
+      <th>說明</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>回傳值</td>
+      <td><code>array&lt;string, mixed&gt;</code></td>
+      <td>已確認具備保管人身分的使用者資料陣列。</td>
+    </tr>
+  </tbody>
+</table>
+    </section>
+
+    <section class="section">
+      <h2>錯誤處理與狀態碼</h2>
+      <table>
+  <thead>
+    <tr>
+      <th>錯誤 / 狀態碼</th>
+      <th>觸發條件</th>
+      <th>處理方式</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>401 Unauthorized</code></td>
+      <td>未登入或 Token 無效</td>
+      <td>由內部 <code>require_authenticated_user()</code> 拋出。</td>
+    </tr>
+    <tr>
+      <td><code>403 Forbidden</code></td>
+      <td>非財產保管人</td>
+      <td>回傳 <code>{"detail": "此帳號不具備財產保管人（CUSTODIAN）角色權限"}</code>。</td>
+    </tr>
+  </tbody>
+</table>
+    </section>
+
+    <section class="section">
+      <h2>實際程式碼片段</h2>
+      <p>擷取自 <code>src/auth.php (L86-L92)</code>：</p>
+      <pre class="code"><code>{
+    $user = require_authenticated_user($pdo);
+    if (empty($user[&#x27;is_custodian&#x27;])) {
+        json_error(&#x27;此帳號不具備財產保管人（CUSTODIAN）角色權限&#x27;, 403);
+    }
+    return $user;
+}</code></pre>
+      <h3>設計重點</h3>
+      <p>廣泛用於所有 <code>/api/equipment*</code>、<code>POST /api/scrap</code> 與 <code>POST /api/inspection/defects/{id}/{seq}/report</code> 端點。</p>
+    </section>
+
+    <nav class="prev-next" aria-label="頁面導覽">  <a class="prev" href="./require_role.html"><span class="dir">← 上一篇</span><span class="title">require_role()</span></a>  <a class="next" href="./json_response.html"><span class="dir">下一篇 →</span><span class="title">json_response() 與 json_error()</span></a></nav>
+  </div>
+</body>
+</html>

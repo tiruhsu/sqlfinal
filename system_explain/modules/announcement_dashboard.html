@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>公告與儀表板子系統 (announcement_dashboard) | sqlfinal</title>
+    <link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>公告與儀表板子系統 (announcement_dashboard)</h1>
+            <p>來源：announcement_subsystem.sql、dashboard_subsystem.sql — 1 檢視表、10 預存程序</p>
+        </div>
+        <div class="breadcrumbs">
+            <a href="../index.html">首頁</a> / 模組 / 公告與儀表板子系統 (announcement_dashboard)
+        </div>
+
+        <div class="section">
+            <h2>模組概述</h2>
+            <p>整合系統公告發布／局部 JSON Patch 編輯／有效期間檢視，以及依角色動態彙整的儀表板 KPI、近 7 年購置與單位分佈圖表、跨模組最近動態與抽查查詢輔助程序。</p>
+            <div class="flow-strip"><div class="flow-step">公告管理與有效期間檢視</div><div class="flow-step">依角色計算儀表板 KPI</div><div class="flow-step">年度與單位圖表彙整</div><div class="flow-step">跨模組最近動態合併</div><div class="flow-step">抽查輔助查詢</div></div>
+        </div>
+
+        <div class="section">
+            <h2>預存程序（Stored Procedures，共 10 個）</h2>
+            <table class="table">
+                <thead><tr><th>預存程序</th><th>功能說明</th></tr></thead>
+                <tbody><tr><td><a href="../functions/sql/sp_list_announcements.html"><code>sp_list_announcements</code></a></td><td>列出公告清單；一般有效使用者僅能檢視有效期間內公告，管理人員或報廢處理人員可透過 p_include_all=1 檢視全部公告。</td></tr><tr><td><a href="../functions/sql/sp_create_announcement.html"><code>sp_create_announcement</code></a></td><td>由設備管理人員或報廢處理人員發布新公告，驗證類別、標題內容非空與有效期間後，回傳新建公告詳情。</td></tr><tr><td><a href="../functions/sql/sp_update_announcement.html"><code>sp_update_announcement</code></a></td><td>由原發布人員以 JSON Patch 物件局部更新公告欄位，使用 JSON_TABLE 檢查白名單欄位並驗證更新後的日期與內容。</td></tr><tr><td><a href="../functions/sql/sp_delete_announcement.html"><code>sp_delete_announcement</code></a></td><td>由原發布人員刪除指定公告，非原發布者或查無公告時拋出 403 / 404 錯誤。</td></tr><tr><td><a href="../functions/sql/sp_get_dashboard.html"><code>sp_get_dashboard</code></a></td><td>依登入者擁有的角色（保管人、設備管理人員、報廢處理人員）動態計算並回傳對應的儀表板 KPI 統計數字。</td></tr><tr><td><a href="../functions/sql/sp_get_dashboard_charts.html"><code>sp_get_dashboard_charts</code></a></td><td>回傳儀表板圖表資料：近 7 年設備購置年份長條圖（bar）與各單位設備分佈圓餅圖（donut）。</td></tr><tr><td><a href="../functions/sql/sp_get_recent_activity.html"><code>sp_get_recent_activity</code></a></td><td>合併設備異動紀錄、維修紀錄與報廢申請三種來源，依時間倒序回傳最近動態清單。</td></tr><tr><td><a href="../functions/sql/sp_list_inspection_tasks.html"><code>sp_list_inspection_tasks</code></a></td><td>由設備管理人員查詢所有抽查作業與進度統計清單（依 task_id 倒序）。</td></tr><tr><td><a href="../functions/sql/sp_list_task_audits.html"><code>sp_list_task_audits</code></a></td><td>由設備管理人員查詢指定抽查作業（p_task_id）底下的所有查核紀錄明細。</td></tr><tr><td><a href="../functions/sql/sp_list_equipment_for_inspection.html"><code>sp_list_equipment_for_inspection</code></a></td><td>由設備管理人員取得可供挑選抽查的完整設備清單（依 property_id 排序）。</td></tr></tbody>
+            </table>
+        </div><div class="section">
+            <h2>檢視表（Views，共 1 個）</h2>
+            <table class="table">
+                <thead><tr><th>檢視表</th><th>功能說明</th></tr></thead>
+                <tbody><tr><td><a href="../functions/sql/v_announcement_detail.html"><code>v_announcement_detail</code></a></td><td>關聯公告與發布者姓名，並依 CURDATE() 即時計算公告目前是否處於有效期間（is_effective）。</td></tr></tbody>
+            </table>
+        </div>
+
+        <div class="section">
+            <h2>相關技術標籤</h2>
+            <div class="pills"><a class="pill" href="../tech.html#views">MySQL Views</a><a class="pill" href="../tech.html#signal-45000">SIGNAL SQLSTATE 45000</a><a class="pill" href="../tech.html#json-table">JSON_TABLE 解析</a><a class="pill" href="../tech.html#only-full-group-by">ONLY_FULL_GROUP_BY</a><a class="pill" href="../tech.html#utf8mb4-collation">utf8mb4 編碼與排序</a></div>
+        </div>
+
+        <div class="prev-next">
+            <a href="../index.html">&larr; 返回首頁</a>
+            <a href="../tech.html">技術參考手冊 &rarr;</a>
+        </div>
+    </div>
+</body>
+</html>

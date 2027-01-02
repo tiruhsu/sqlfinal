@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>設備報廢子系統 (scrap_subsystem) | sqlfinal</title>
+    <link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>設備報廢子系統 (scrap_subsystem)</h1>
+            <p>來源：scrap_subsystem.sql.sql — 1 資料表、3 觸發器、1 檢視表、5 預存程序（另附共用 sp_require_role）</p>
+        </div>
+        <div class="breadcrumbs">
+            <a href="../index.html">首頁</a> / 模組 / 設備報廢子系統 (scrap_subsystem)
+        </div>
+
+        <div class="section">
+            <h2>模組概述</h2>
+            <p>管理財產保管人提出設備報廢申請、報廢處理人員審核、核准通知寄送與完成報廢刪除主檔；透過快照欄位與外鍵 ON DELETE SET NULL 永久保留歷史紀錄。</p>
+            <div class="flow-strip"><div class="flow-step">保管人申請報廢</div><div class="flow-step">報廢人員審核</div><div class="flow-step">寄出核准通知</div><div class="flow-step">完成報廢並刪除設備</div><div class="flow-step">查詢進度</div></div>
+        </div>
+
+        <div class="section">
+            <h2>預存程序（Stored Procedures，共 5 個）</h2>
+            <table class="table">
+                <thead><tr><th>預存程序</th><th>功能說明</th></tr></thead>
+                <tbody><tr><td><a href="../functions/sql/sp_require_role.html"><code>sp_require_role</code></a></td><td>共用角色檢查（由核心模組維護）</td></tr><tr><td><a href="../functions/sql/sp_apply_scrap.html"><code>sp_apply_scrap</code></a></td><td>由財產保管人於交易中鎖定自己保管的設備，建立報廢申請快照並將設備狀態更新為「報廢申請中」，透過 OUT 回傳申請編號。</td></tr><tr><td><a href="../functions/sql/sp_review_scrap.html"><code>sp_review_scrap</code></a></td><td>由報廢處理人員於交易中審核待審核的報廢申請；若不核可則將設備狀態恢復為「使用中」。</td></tr><tr><td><a href="../functions/sql/sp_send_scrap_notice.html"><code>sp_send_scrap_notice</code></a></td><td>由報廢處理人員記錄核准通知日期，並回傳申請人寄件資料供應用程式發送通知信。</td></tr><tr><td><a href="../functions/sql/sp_complete_scrap.html"><code>sp_complete_scrap</code></a></td><td>由報廢處理人員於交易中登錄完成報廢日期並刪除 EQUIPMENT 資料（透過 FK ON DELETE SET NULL 保留報廢申請快照紀錄）。</td></tr><tr><td><a href="../functions/sql/sp_get_scrap_applications.html"><code>sp_get_scrap_applications</code></a></td><td>查詢報廢申請進度清單；報廢處理人員可看全部申請，其餘使用者僅看自己提出的申請。</td></tr></tbody>
+            </table>
+        </div><div class="section">
+            <h2>檢視表（Views，共 1 個）</h2>
+            <table class="table">
+                <thead><tr><th>檢視表</th><th>功能說明</th></tr></thead>
+                <tbody><tr><td><a href="../functions/sql/v_scrap_application_detail.html"><code>v_scrap_application_detail</code></a></td><td>整合報廢申請快照、申請人與審核人姓名，並動態計算五種可讀進度狀態（progress）。</td></tr></tbody>
+            </table>
+        </div><div class="section">
+            <h2>觸發器（Triggers，共 3 個）</h2>
+            <table class="table">
+                <thead><tr><th>觸發器</th><th>觸發時機與資料表</th><th>功能說明</th></tr></thead>
+                <tbody><tr><td><a href="../functions/sql/trg_scrap_bi.html"><code>trg_scrap_bi</code></a></td><td><code>BEFORE INSERT</code> on <code>SCRAP_APPLICATION</code></td><td>在新增 SCRAP_APPLICATION 前驗證初始狀態為「待審核」、日期皆為 NULL，且同一設備不得有未結束的報廢申請。</td></tr><tr><td><a href="../functions/sql/trg_scrap_bu.html"><code>trg_scrap_bu</code></a></td><td><code>BEFORE UPDATE</code> on <code>SCRAP_APPLICATION</code></td><td>在更新 SCRAP_APPLICATION 前強制單向審核與完成流程（待審核→核可/不核可→核准通知→完成報廢）。</td></tr><tr><td><a href="../functions/sql/trg_scrap_bd.html"><code>trg_scrap_bd</code></a></td><td><code>BEFORE DELETE</code> on <code>SCRAP_APPLICATION</code></td><td>全面禁止刪除 SCRAP_APPLICATION 紀錄，確保報廢申請歷史永久保留供稽核。</td></tr></tbody>
+            </table>
+        </div>
+
+        <div class="section">
+            <h2>相關技術標籤</h2>
+            <div class="pills"><a class="pill" href="../tech.html#sql-transaction">SQL Transaction</a><a class="pill" href="../tech.html#for-update">FOR UPDATE 列鎖定</a><a class="pill" href="../tech.html#signal-45000">SIGNAL SQLSTATE 45000</a><a class="pill" href="../tech.html#triggers">MySQL Triggers</a><a class="pill" href="../tech.html#views">MySQL Views</a><a class="pill" href="../tech.html#fk-actions">外鍵聯動 (FK Actions)</a><a class="pill" href="../tech.html#out-params">OUT 輸出參數</a><a class="pill" href="../tech.html#utf8mb4-collation">utf8mb4 編碼與排序</a></div>
+        </div>
+
+        <div class="prev-next">
+            <a href="../index.html">&larr; 返回首頁</a>
+            <a href="../tech.html">技術參考手冊 &rarr;</a>
+        </div>
+    </div>
+</body>
+</html>

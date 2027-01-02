@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>init_tables（14 張核心資料表結構） - SQL 單元文件</title>
+  <link rel="stylesheet" href="../../assets/doc.css">
+</head>
+<body>
+  <div class="container">
+    <nav class="breadcrumbs">
+      <a href="../../index.html">系統總覽</a> /
+      <a href="../../modules/schema_init.html">資料庫綱要初始化模組（Schema &amp; Init）</a> /
+      <span>init_tables</span>
+    </nav>
+
+    <header class="header">
+      <h1>init_tables（14 張核心資料表結構）</h1>
+      <p><strong>類型：</strong>Schema / DDL ｜ <strong>來源檔案：</strong><code>init.sql</code></p>
+      <p>定義高雄大學設備管理系統完整 14 張 InnoDB 資料表、字元集 utf8mb4_unicode_ci、使用者重疊特殊化子類別、弱個體複合主鍵、外鍵連鎖規則與 CHECK 約束。</p>
+    </header>
+
+    <section class="section">
+      <h2>呼叫鏈（Call Chain）</h2>
+      <p>由資料庫初始化階段（Docker MySQL entrypoint 或手動匯入 <code>init.sql</code>）執行，為所有檢視表、觸發器與預存程序的前置基礎。</p>
+    </section>
+
+    <section class="section">
+      <h2>執行流程</h2>
+      <div class="flow-strip"><div class="flow-step">建立 app_db (utf8mb4_unicode_ci)</div><div class="flow-step">依相依性反向 DROP 既有資料表</div><div class="flow-step">建立 14 張 InnoDB 資料表與主鍵／外鍵／CHECK</div><div class="flow-step">建立報廢單一未結案觸發器</div></div>
+    </section>
+
+    <section class="section">
+      <h2>輸入規格（Input）</h2>
+      <table><thead><tr><th>參數 / 來源</th><th>型別</th><th>說明</th></tr></thead><tbody><tr><td><code>init.sql</code></td><td>SQL 腳本</td><td>MySQL 8.4 伺服器連線與資料庫建置權限</td></tr></tbody></table>
+    </section>
+
+    <section class="section">
+      <h2>輸出與副作用（Output）</h2>
+      <table><thead><tr><th>輸出項目 / 欄位</th><th>型別 / 結構</th><th>說明</th></tr></thead><tbody><tr><td><code>app_db</code> 14 張資料表</td><td>InnoDB Tables</td><td>完整關聯式綱要，支援 UTF-8 四位元組字元與交易完整性</td></tr></tbody></table>
+    </section>
+
+    <section class="section">
+      <h2>錯誤與例外處理（Errors）</h2>
+      <table><thead><tr><th>狀態碼 / 錯誤類型</th><th>觸發條件與訊息</th></tr></thead><tbody><tr><td>MySQL DDL / Constraint</td><td>若違反外鍵（RESTRICT）、CHECK 約束或 UNIQUE 鍵，MySQL 將直接拒絕寫入。</td></tr></tbody></table>
+    </section>
+
+    <section class="section"><h2>14 張核心資料表總覽</h2><table><thead><tr><th>資料表名稱</th><th>主鍵 (PK)</th><th>外鍵與刪除動作</th><th>用途與約束摘要</th></tr></thead><tbody><tr><td><code>UNIT</code></td><td><code>unit_id</code> (AI)</td><td>無</td><td>行政／教學／研究單位主檔</td></tr><tr><td><code>USER_ACCOUNT</code></td><td><code>user_id</code> (AI)</td><td><code>unit_id &rarr; UNIT</code> (RESTRICT)</td><td>使用者帳號、Bcrypt 雜湊密碼與啟用狀態</td></tr><tr><td><code>AUTH_TOKEN</code></td><td><code>token_hash</code> (CHAR 64)</td><td><code>user_id &rarr; USER_ACCOUNT</code> (CASCADE)</td><td>登入憑證 SHA-256 雜湊與過期時間</td></tr><tr><td><code>CUSTODIAN</code></td><td><code>user_id</code></td><td><code>user_id &rarr; USER_ACCOUNT</code> (CASCADE)</td><td>使用者子類別：財產保管人（教師／職員）</td></tr><tr><td><code>EQUIPMENT_MANAGER</code></td><td><code>user_id</code></td><td><code>user_id &rarr; USER_ACCOUNT</code> (CASCADE)</td><td>使用者子類別：設備管理人員（含分機與抽查權限）</td></tr><tr><td><code>SCRAP_HANDLER</code></td><td><code>user_id</code></td><td><code>user_id &rarr; USER_ACCOUNT</code> (CASCADE)</td><td>使用者子類別：報廢處理人員（含分機與報廢權限）</td></tr><tr><td><code>EQUIPMENT</code></td><td><code>property_id</code></td><td><code>custodian_id &rarr; CUSTODIAN</code>, <code>unit_id &rarr; UNIT</code> (RESTRICT)</td><td>設備主檔，含 CHECK (使用年限&gt;0、金額&ge;0)</td></tr><tr><td><code>EQUIPMENT_CHANGE_LOG</code></td><td><code>(property_id, change_seq)</code></td><td><code>property_id &rarr; EQUIPMENT</code> (CASCADE)</td><td>弱個體：設備異動紀錄（位置／保管人／其他資料修正）</td></tr><tr><td><code>EQUIPMENT_MAINTENANCE</code></td><td><code>repair_id</code> (AI)</td><td><code>property_id &rarr; EQUIPMENT</code> (CASCADE)</td><td>設備報修與維修進度紀錄</td></tr><tr><td><code>SCRAP_APPLICATION</code></td><td><code>application_id</code> (AI)</td><td><code>applicant_id</code> (RESTRICT), <code>reviewer_id</code> / <code>property_id</code> (SET NULL)</td><td>報廢申請單，保留財產編號與設備名稱快照</td></tr><tr><td><code>INSPECTION_TASK</code></td><td><code>task_id</code> (AI)</td><td>無</td><td>年度抽查作業，含 CHECK (<code>end_date &ge; start_date</code>)</td></tr><tr><td><code>AUDIT_RECORD</code></td><td><code>audit_id</code> (AI)</td><td><code>inspector_id</code> (SET NULL), <code>property_id</code> / <code>task_id</code> (CASCADE)</td><td>查核紀錄，<code>UNIQUE(task_id, property_id)</code></td></tr><tr><td><code>DEFECT_ITEM</code></td><td><code>(audit_id, defect_seq)</code></td><td><code>audit_id &rarr; AUDIT_RECORD</code> (CASCADE), <code>reporter_id</code> (SET NULL)</td><td>弱個體：查核缺失項目與改善複查歷程</td></tr><tr><td><code>ANNOUNCEMENT</code></td><td><code>announcement_id</code> (AI)</td><td><code>publisher_id &rarr; USER_ACCOUNT</code> (RESTRICT)</td><td>系統公告，含 CHECK (<code>expiry_date &ge; effective_date</code>)</td></tr></tbody></table></section>
+
+    <section class="section">
+      <h2>相關技術標籤</h2>
+      <div class="pills"><a class="pill" href="../../tech.html#utf8mb4-collation">utf8mb4_unicode_ci</a><a class="pill" href="../../tech.html#fk-actions">外鍵 ON UPDATE / DELETE</a><a class="pill" href="../../tech.html#weak-entity">弱個體與複合主鍵</a><a class="pill" href="../../tech.html#bcrypt">Bcrypt 密碼雜湊</a><a class="pill" href="../../tech.html#sha256-token">SHA-256 Token 雜湊</a></div>
+    </section>
+
+    <section class="section">
+      <h2>實際 SQL 原始碼</h2>
+      <pre class="code"><code>CREATE TABLE `UNIT` (
+    `unit_id` INT AUTO_INCREMENT PRIMARY KEY,
+    `unit_name` VARCHAR(50) NOT NULL,
+    `unit_type` ENUM(&#x27;行政單位&#x27;, &#x27;教學單位&#x27;, &#x27;研究單位&#x27;) NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `USER_ACCOUNT` (
+    `user_id` INT AUTO_INCREMENT PRIMARY KEY,
+    `job_title` VARCHAR(30) NULL,
+    `name` VARCHAR(30) NOT NULL,
+    `phone` VARCHAR(20) NULL,
+    `email` VARCHAR(100) NULL,
+    `account` VARCHAR(50) NOT NULL UNIQUE,
+    `password_hash` VARCHAR(255) NOT NULL,
+    `unit_id` INT NOT NULL,
+    `is_active` TINYINT(1) NOT NULL DEFAULT 1,
+    CONSTRAINT `fk_user_unit`
+        FOREIGN KEY (`unit_id`) REFERENCES `UNIT` (`unit_id`)
+        ON UPDATE CASCADE
+        ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `AUTH_TOKEN` (
+    `token_hash` CHAR(64) PRIMARY KEY,
+    `user_id` INT NOT NULL,
+    `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `expires_at` DATETIME NOT NULL,
+    KEY `idx_auth_token_user` (`user_id`),
+    CONSTRAINT `fk_auth_token_user`
+        FOREIGN KEY (`user_id`) REFERENCES `USER_ACCOUNT` (`user_id`)
+        ON UPDATE CASCADE
+        ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `CUSTODIAN` (
+    `user_id` INT PRIMARY KEY,
+    `person_type` ENUM(&#x27;教師&#x27;, &#x27;職員&#x27;) NOT NULL,
+    CONSTRAINT `fk_custodian_user`
+        FOREIGN KEY (`user_id`) REFERENCES `USER_ACCOUNT` (`user_id`)
+        ON UPDATE CASCADE
+        ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `EQUIPMENT_MANAGER` (
+    `user_id` INT PRIMARY KEY,
+    `office_ext` VARCHAR(20) NOT NULL,
+    `permission` VARCHAR(50) NOT NULL DEFAULT &#x27;設備抽查&#x27;,
+    CONSTRAINT `fk_eq_manager_user`
+        FOREIGN KEY (`user_id`) REFERENCES `USER_ACCOUNT` (`user_id`)
+        ON UPDATE CASCADE
+        ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `SCRAP_HANDLER` (
+    `user_id` INT PRIMARY KEY,
+    `office_ext` VARCHAR(20) NOT NULL,
+    `permission` VARCHAR(50) NOT NULL DEFAULT &#x27;設備報廢&#x27;,
+    CONSTRAINT `fk_scrap_handler_user`
+        FOREIGN KEY (`user_id`) REFERENCES `USER_ACCOUNT` (`user_id`)
+        ON UPDATE CASCADE
+        ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `EQUIPMENT` (
+    `property_id` VARCHAR(30) PRIMARY KEY,
+    `equipment_name` VARCHAR(100) NOT NULL,
+    `spec_model` VARCHAR(100) NULL,
+    `purchase_date` DATE NOT NULL,
+    `useful_life_years` INT NOT NULL,
+    `purchase_amount` DECIMAL(12, 2) NOT NULL,
+    `funding_source` VARCHAR(50) NOT NULL,
+    `location` VARCHAR(100) NOT NULL,
+    `status` ENUM(&#x27;使用中&#x27;, &#x27;報廢申請中&#x27;) NOT NULL DEFAULT &#x27;使用中&#x27;,
+    `custodian_id` INT NOT NULL,
+    `unit_id` INT NOT NULL,
+    CONSTRAINT `chk_useful_life_positive` CHECK (`useful_life_years` &gt; 0),
+    CONSTRAINT `chk_purchase_amount_non_negative` CHECK (`purchase_amount` &gt;= 0),
+    CONSTRAINT `fk_equipment_custodian`
+        FOREIGN KEY (`custodian_id`) REFERENCES `CUSTODIAN` (`user_id`)
+        ON UPDATE CASCADE
+        ON DELETE RESTRICT,
+    CONSTRAINT `fk_equipment_unit`
+        FOREIGN KEY (`unit_id`) REFERENCES `UNIT` (`unit_id`)
+        ON UPDATE CASCADE
+        ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `EQUIPMENT_CHANGE_LOG` (
+    `property_id` VARCHAR(30) NOT NULL,
+    `change_seq` INT NOT NULL,
+    `change_date` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `change_type` ENUM(&#x27;存放位置變更&#x27;, &#x27;保管人變更&#x27;, &#x27;其他資料修正&#x27;) NOT NULL,
+    `before_value` TEXT NULL,
+    `after_value` TEXT NULL,
+    PRIMARY KEY (`property_id`, `change_seq`),
+    CONSTRAINT `fk_changelog_equipment`
+        FOREIGN KEY (`property_id`) REFERENCES `EQUIPMENT` (`property_id`)
+        ON UPDATE CASCADE
+        ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `EQUIPMENT_MAINTENANCE` (
+    `repair_id` INT AUTO_INCREMENT PRIMARY KEY,
+    `property_id` VARCHAR(30) NOT NULL,
+    `repair_date` DATE NOT NULL,
+    `fault_reason` TEXT NOT NULL,
+    `repair_content` TEXT NULL,
+    `repair_status` ENUM(&#x27;待維修&#x27;, &#x27;維修中&#x27;, &#x27;已完成&#x27;) NOT NULL DEFAULT &#x27;待維修&#x27;,
+    `completion_date` DATE NULL,
+    CONSTRAINT `fk_maintenance_equipment`
+        FOREIGN KEY (`property_id`) REFERENCES `EQUIPMENT` (`property_id`)
+        ON UPDATE CASCADE
+        ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `SCRAP_APPLICATION` (
+    `application_id` INT AUTO_INCREMENT PRIMARY KEY,
+    `snapshot_property_id` VARCHAR(30) NOT NULL,
+    `snapshot_equipment_name` VARCHAR(100) NOT NULL,
+    `application_date` DATE NOT NULL,
+    `scrap_reason` TEXT NOT NULL,
+    `review_result` ENUM(&#x27;待審核&#x27;, &#x27;核可&#x27;, &#x27;不核可&#x27;) NOT NULL DEFAULT &#x27;待審核&#x27;,
+    `review_date` DATE NULL,
+    `approval_notice_date` DATE NULL,
+    `scrap_completion_date` DATE NULL,
+    `review_comment` TEXT NULL,
+    `applicant_id` INT NOT NULL,
+    `reviewer_id` INT NULL,
+    `property_id` VARCHAR(30) NULL,
+    CONSTRAINT `fk_scrap_applicant`
+        FOREIGN KEY (`applicant_id`) REFERENCES `CUSTODIAN` (`user_id`)
+        ON UPDATE CASCADE
+        ON DELETE RESTRICT,
+    CONSTRAINT `fk_scrap_reviewer`
+        FOREIGN KEY (`reviewer_id`) REFERENCES `SCRAP_HANDLER` (`user_id`)
+        ON UPDATE CASCADE
+        ON DELETE SET NULL,
+    CONSTRAINT `fk_scrap_equipment`
+        FOREIGN KEY (`property_id`) REFERENCES `EQUIPMENT` (`property_id`)
+        ON UPDATE CASCADE
+        ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `INSPECTION_TASK` (
+    `task_id` INT AUTO_INCREMENT PRIMARY KEY,
+    `academic_year` VARCHAR(10) NOT NULL,
+    `description` TEXT NULL,
+    `start_date` DATE NOT NULL,
+    `end_date` DATE NOT NULL,
+    CONSTRAINT `chk_inspection_dates` CHECK (`end_date` &gt;= `start_date`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `AUDIT_RECORD` (
+    `audit_id` INT AUTO_INCREMENT PRIMARY KEY,
+    `notify_date` DATE NULL,
+    `audit_date` DATE NULL,
+    `audit_status` ENUM(&#x27;已通知&#x27;, &#x27;已抽查&#x27;, &#x27;缺失改善中&#x27;, &#x27;已結案&#x27;) NOT NULL DEFAULT &#x27;已通知&#x27;,
+    `remarks` TEXT NULL,
+    `inspector_id` INT NULL,
+    `property_id` VARCHAR(30) NOT NULL,
+    `task_id` INT NOT NULL,
+    UNIQUE KEY `uq_audit_task_property` (`task_id`, `property_id`),
+    CONSTRAINT `fk_audit_inspector`
+        FOREIGN KEY (`inspector_id`) REFERENCES `EQUIPMENT_MANAGER` (`user_id`)
+        ON UPDATE CASCADE
+        ON DELETE SET NULL,
+    CONSTRAINT `fk_audit_equipment`
+        FOREIGN KEY (`property_id`) REFERENCES `EQUIPMENT` (`property_id`)
+        ON UPDATE CASCADE
+        ON DELETE CASCADE,
+    CONSTRAINT `fk_audit_task`
+        FOREIGN KEY (`task_id`) REFERENCES `INSPECTION_TASK` (`task_id`)
+        ON UPDATE CASCADE
+        ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `DEFECT_ITEM` (
+    `audit_id` INT NOT NULL,
+    `defect_seq` INT NOT NULL,
+    `defect_type` ENUM(&#x27;標籤缺漏&#x27;, &#x27;位置不符&#x27;, &#x27;保管人不符&#x27;, &#x27;設備毀損&#x27;, &#x27;其他&#x27;) NOT NULL,
+    `defect_description` TEXT NOT NULL,
+    `improvement_deadline` DATE NOT NULL,
+    `improvement_description` TEXT NULL,
+    `improvement_date` DATE NULL,
+    `improvement_status` ENUM(&#x27;待改善&#x27;, &#x27;已回報待複查&#x27;, &#x27;改善完成&#x27;, &#x27;退回重改&#x27;) NOT NULL DEFAULT &#x27;待改善&#x27;,
+    `recheck_date` DATE NULL,
+    `recheck_comment` TEXT NULL,
+    `reporter_id` INT NULL,
+    PRIMARY KEY (`audit_id`, `defect_seq`),
+    CONSTRAINT `fk_defect_audit`
+        FOREIGN KEY (`audit_id`) REFERENCES `AUDIT_RECORD` (`audit_id`)
+        ON UPDATE CASCADE
+        ON DELETE CASCADE,
+    CONSTRAINT `fk_defect_reporter`
+        FOREIGN KEY (`reporter_id`) REFERENCES `CUSTODIAN` (`user_id`)
+        ON UPDATE CASCADE
+        ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `ANNOUNCEMENT` (
+    `announcement_id` INT AUTO_INCREMENT PRIMARY KEY,
+    `announcement_type` ENUM(&#x27;抽查時程&#x27;, &#x27;報廢庫房開放&#x27;, &#x27;其他重要事項&#x27;) NOT NULL,
+    `title` VARCHAR(200) NOT NULL,
+    `content` TEXT NOT NULL,
+    `publish_date` DATE NOT NULL,
+    `effective_date` DATE NOT NULL,
+    `expiry_date` DATE NOT NULL,
+    `publisher_id` INT NOT NULL,
+    CONSTRAINT `chk_announcement_dates` CHECK (`expiry_date` &gt;= `effective_date`),
+    CONSTRAINT `fk_announcement_publisher`
+        FOREIGN KEY (`publisher_id`) REFERENCES `USER_ACCOUNT` (`user_id`)
+        ON UPDATE CASCADE
+        ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;</code></pre>
+    </section>
+
+    <nav class="prev-next">
+      <a href="../../modules/schema_init.html">&larr; 返回 資料庫綱要初始化模組（Schema &amp; Init）</a>
+      <a href="trg_scrap_single_active_insert.html">trg_scrap_single_active_insert &rarr;</a>
+    </nav>
+  </div>
+</body>
+</html>

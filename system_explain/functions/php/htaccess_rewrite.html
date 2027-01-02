@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>.htaccess 重寫與 Docker 部署設定 - 系統技術說明書</title>
+  <link rel="stylesheet" href="../../assets/doc.css">
+</head>
+<body>
+  <div class="container">
+    <nav class="breadcrumbs" aria-label="麵包屑導覽">
+      <a href="../../index.html">首頁</a><span class="sep">/</span><a href="../../modules/router_index.html">路由與部署入口</a><span class="sep">/</span><span>.htaccess 重寫與 Docker 部署設定</span>
+    </nav>
+
+    <header class="header">
+      <h1>.htaccess 重寫與 Docker 部署設定</h1>
+      <p>透過 Apache mod_rewrite 將 /api/* 請求導向 public/index.php，並保留 Authorization 標頭。</p>
+      <div class="header-meta"><span><strong>所屬模組：</strong>路由與部署入口</span><span><strong>來源檔案：</strong>public/.htaccess (L1-L5), Dockerfile (L1-L11), docker-compose.yml (L1-L34)</span><span><strong>層級：</strong>PHP 後端層</span></div>
+    </header>
+
+    <section class="section">
+      <h2>呼叫鏈與技術標籤</h2>
+      <div class="call-chain"><span>Browser / curl :8000</span> <span class="arrow">→</span> <span>Apache 2.4 (DocumentRoot=/var/www/html/public)</span> <span class="arrow">→</span> <span>public/.htaccess</span> <span class="arrow">→</span> <span>public/index.php (API) 或靜態檔案 (SPA)</span></div>
+      <h3>相關關鍵技術</h3>
+      <div class="pills">
+  <a class="pill" href="../../tech.html#apache-htaccess">Apache .htaccess 重寫</a>
+  <a class="pill" href="../../tech.html#cors">CORS 跨來源存取</a>
+</div>
+    </section>
+
+    <section class="section">
+      <h2>執行流程</h2>
+      <div class="flow-strip">
+  <div class="flow-step"><span class="step-num">Step 1</span><span class="step-title">容器與網站根目錄</span><span class="step-desc">Dockerfile 以 php:8.3-apache 為基底，安裝 pdo_mysql、啟用 mod_rewrite，並將 DocumentRoot 指向 public/。</span></div>
+  <div class="flow-step"><span class="step-num">Step 2</span><span class="step-title">開放 .htaccess 覆寫</span><span class="step-desc">app-public.conf 設定 AllowOverride All 與 Options -Indexes +FollowSymLinks。</span></div>
+  <div class="flow-step"><span class="step-num">Step 3</span><span class="step-title">轉發 Authorization 標頭</span><span class="step-desc">RewriteCond %{HTTP:Authorization} . 將標頭寫入環境變數 HTTP_AUTHORIZATION。</span></div>
+  <div class="flow-step"><span class="step-num">Step 4</span><span class="step-title">分流 API 與靜態資源</span><span class="step-desc">符合 ^api(/.*)?$ 的路徑重寫至 index.php [QSA,L]，其餘直接由 Apache 提供靜態 HTML/CSS/JS。</span></div>
+</div>
+    </section>
+
+    <section class="section">
+      <h2>輸入參數</h2>
+      <table>
+  <thead>
+    <tr>
+      <th>參數 / 來源</th>
+      <th>型別 / 格式</th>
+      <th>說明</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>GET /</code></td>
+      <td>靜態入口</td>
+      <td>由 <code>DirectoryIndex index.html</code> 提供前端 SPA 頁面。</td>
+    </tr>
+    <tr>
+      <td><code>* /api/...</code></td>
+      <td>API 請求</td>
+      <td>連同原始 Query String（<code>QSA</code>）與 <code>Authorization</code> 標頭一併轉交 <code>public/index.php</code>。</td>
+    </tr>
+    <tr>
+      <td><code>docker-compose.yml</code></td>
+      <td>服務編排</td>
+      <td>啟動 <code>mysql:8.4</code>（3306）與 <code>php-web</code>（8000:80），並注入 DB_*、CORS_ORIGINS、ALLOW_X_USER_ID 環境變數。</td>
+    </tr>
+  </tbody>
+</table>
+    </section>
+
+    <section class="section">
+      <h2>輸出結果</h2>
+      <table>
+  <thead>
+    <tr>
+      <th>輸出項目</th>
+      <th>型別 / 狀態碼</th>
+      <th>說明</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>前端靜態回應</td>
+      <td>HTML / CSS / JS</td>
+      <td>直接由 Apache 高效回傳，不經 PHP 直譯器。</td>
+    </tr>
+    <tr>
+      <td>後端 API 回應</td>
+      <td>JSON</td>
+      <td>由 <code>public/index.php</code> 處理並輸出。</td>
+    </tr>
+  </tbody>
+</table>
+    </section>
+
+    <section class="section">
+      <h2>錯誤處理與狀態碼</h2>
+      <table>
+  <thead>
+    <tr>
+      <th>錯誤 / 狀態碼</th>
+      <th>觸發條件</th>
+      <th>處理方式</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>403 Forbidden</code></td>
+      <td>嘗試瀏覽目錄索引</td>
+      <td>因設定 <code>Options -Indexes</code>，禁止列出目錄檔案。</td>
+    </tr>
+    <tr>
+      <td><code>404 Not Found</code></td>
+      <td>未知 /api/* 端點</td>
+      <td>由 <code>public/index.php</code> 尾端回傳 <code>{"detail": "查無此 API 端點"}</code>。</td>
+    </tr>
+  </tbody>
+</table>
+    </section>
+
+    <section class="section">
+      <h2>實際程式碼片段</h2>
+      <p>擷取自 <code>public/.htaccess (L1-L5), Dockerfile (L1-L11), docker-compose.yml (L1-L34)</code>：</p>
+      <pre class="code"><code># public/.htaccess
+DirectoryIndex index.html
+RewriteEngine On
+RewriteCond %{HTTP:Authorization} .
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+RewriteRule ^api(/.*)?$ index.php [QSA,L]
+
+# Dockerfile
+FROM php:8.3-apache
+
+RUN docker-php-ext-install pdo pdo_mysql \
+    &amp;&amp; a2enmod rewrite
+
+ENV APACHE_DOCUMENT_ROOT=/var/www/html/public
+
+RUN sed -ri -e &#x27;s!/var/www/html!${APACHE_DOCUMENT_ROOT}!g&#x27; /etc/apache2/sites-available/*.conf \
+    &amp;&amp; sed -ri -e &#x27;s!/var/www/!${APACHE_DOCUMENT_ROOT}!g&#x27; /etc/apache2/apache2.conf /etc/apache2/conf-available/*.conf \
+    &amp;&amp; printf &#x27;&lt;Directory /var/www/html/public&gt;\n    Options -Indexes +FollowSymLinks\n    AllowOverride All\n    Require all granted\n&lt;/Directory&gt;\n&#x27; &gt; /etc/apache2/conf-available/app-public.conf \
+    &amp;&amp; a2enconf app-public</code></pre>
+      <h3>設計重點</h3>
+      <p>將 <code>DocumentRoot</code> 限制在 <code>public/</code> 目錄，可避免外部直接存取 <code>src/</code>、<code>sql/</code> 與設定檔。</p>
+    </section>
+
+    <nav class="prev-next" aria-label="頁面導覽">  <a class="prev" href="./formatters.html"><span class="dir">← 上一篇</span><span class="title">資料列格式化函式群（format_*_row）</span></a>  <a class="next" href="./router_auth_admin.html"><span class="dir">下一篇 →</span><span class="title">路由群組：CORS、Auth、Me、Admin 與 Dashboard</span></a></nav>
+  </div>
+</body>
+</html>

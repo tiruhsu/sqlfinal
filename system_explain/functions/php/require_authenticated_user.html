@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>require_authenticated_user() - 系統技術說明書</title>
+  <link rel="stylesheet" href="../../assets/doc.css">
+</head>
+<body>
+  <div class="container">
+    <nav class="breadcrumbs" aria-label="麵包屑導覽">
+      <a href="../../index.html">首頁</a><span class="sep">/</span><a href="../../modules/common_php.html">PHP 共用函式庫</a><span class="sep">/</span><span>require_authenticated_user()</span>
+    </nav>
+
+    <header class="header">
+      <h1>require_authenticated_user()</h1>
+      <p>驗證請求者身分並回傳正規化使用者資料，支援 Bearer Token 與測試用 X-User-Id。</p>
+      <div class="header-meta"><span><strong>所屬模組：</strong>PHP 共用函式庫</span><span><strong>來源檔案：</strong>src/auth.php (L40-L59)</span><span><strong>層級：</strong>PHP 後端層</span></div>
+    </header>
+
+    <section class="section">
+      <h2>呼叫鏈與技術標籤</h2>
+      <div class="call-chain"><span>各受保護 API 路由</span> <span class="arrow">→</span> <span>require_authenticated_user($pdo)</span> <span class="arrow">→</span> <span>get_bearer_token() + hash(&#x27;sha256&#x27;)</span> <span class="arrow">→</span> <span>sp_resolve_auth_token() / sp_get_user_profile()</span> <span class="arrow">→</span> <span>format_user_row()</span></div>
+      <h3>相關關鍵技術</h3>
+      <div class="pills">
+  <a class="pill" href="../../tech.html#sha256-token">SHA-256 Token 雜湊</a>
+  <a class="pill" href="../../tech.html#pdo-prepared">PDO 預處理語句</a>
+  <a class="pill" href="../../tech.html#signal-45000">SQLSTATE 45000 錯誤碼</a>
+</div>
+    </section>
+
+    <section class="section">
+      <h2>執行流程</h2>
+      <div class="flow-strip">
+  <div class="flow-step"><span class="step-num">Step 1</span><span class="step-title">優先驗證 Bearer Token</span><span class="step-desc">取得 Token 後計算 SHA-256 雜湊，呼叫 sp_resolve_auth_token(?) 查驗有效性與期限。</span></div>
+  <div class="flow-step"><span class="step-num">Step 2</span><span class="step-title">檢查測試模式降級</span><span class="step-desc">若未帶 Token 且 ALLOW_X_USER_ID=1，檢查 HTTP_X_USER_ID 是否為正整數並呼叫 sp_get_user_profile(?)。</span></div>
+  <div class="flow-step"><span class="step-num">Step 3</span><span class="step-title">格式化使用者物件</span><span class="step-desc">透過 format_user_row($rows[0]) 回傳含角色布林旗標的使用者陣列。</span></div>
+  <div class="flow-step"><span class="step-num">Step 4</span><span class="step-title">未登入拒絕</span><span class="step-desc">兩種管道皆不成立時呼叫 json_error(&#x27;請先登入&#x27;, 401) 終止請求。</span></div>
+</div>
+    </section>
+
+    <section class="section">
+      <h2>輸入參數</h2>
+      <table>
+  <thead>
+    <tr>
+      <th>參數 / 來源</th>
+      <th>型別 / 格式</th>
+      <th>說明</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>$pdo</code></td>
+      <td><code>PDO</code></td>
+      <td>資料庫連線。</td>
+    </tr>
+    <tr>
+      <td><code>Authorization</code></td>
+      <td>HTTP Header</td>
+      <td>主要驗證憑證（Bearer Token）。</td>
+    </tr>
+    <tr>
+      <td><code>X-User-Id</code></td>
+      <td>HTTP Header（選用）</td>
+      <td>僅在環境變數 <code>ALLOW_X_USER_ID=1</code> 時啟用，供自動化測試模擬身分。</td>
+    </tr>
+  </tbody>
+</table>
+    </section>
+
+    <section class="section">
+      <h2>輸出結果</h2>
+      <table>
+  <thead>
+    <tr>
+      <th>輸出項目</th>
+      <th>型別 / 狀態碼</th>
+      <th>說明</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>回傳值</td>
+      <td><code>array&lt;string, mixed&gt;</code></td>
+      <td>經 <code>format_user_row()</code> 格式化之使用者與角色資料（含 <code>is_custodian</code>、<code>is_manager</code>、<code>is_handler</code>）。</td>
+    </tr>
+  </tbody>
+</table>
+    </section>
+
+    <section class="section">
+      <h2>錯誤處理與狀態碼</h2>
+      <table>
+  <thead>
+    <tr>
+      <th>錯誤 / 狀態碼</th>
+      <th>觸發條件</th>
+      <th>處理方式</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>401 Unauthorized</code></td>
+      <td>未帶憑證或 X-User-Id 格式無效</td>
+      <td>直接輸出 JSON 錯誤並結束程式。</td>
+    </tr>
+    <tr>
+      <td><code>401 / 403</code></td>
+      <td>Token 無效、過期或帳號停用</td>
+      <td>由 <code>sp_resolve_auth_token</code> 拋出 SQLSTATE 45000，再由 <code>handle_pdo_exception()</code> 轉譯。</td>
+    </tr>
+  </tbody>
+</table>
+    </section>
+
+    <section class="section">
+      <h2>實際程式碼片段</h2>
+      <p>擷取自 <code>src/auth.php (L40-L59)</code>：</p>
+      <pre class="code"><code>{
+    $token = get_bearer_token();
+    if ($token !== null) {
+        $hash = hash(&#x27;sha256&#x27;, $token);
+        $rows = call_sp($pdo, &#x27;CALL sp_resolve_auth_token(?)&#x27;, [$hash]);
+        return format_user_row($rows[0]);
+    }
+
+    if (getenv(&#x27;ALLOW_X_USER_ID&#x27;) === &#x27;1&#x27; &amp;&amp; isset($_SERVER[&#x27;HTTP_X_USER_ID&#x27;])) {
+        $rawUserId = trim((string) $_SERVER[&#x27;HTTP_X_USER_ID&#x27;]);
+        if ($rawUserId === &#x27;&#x27; || !ctype_digit($rawUserId) || (int) $rawUserId &lt;= 0) {
+            json_error(&#x27;無效的使用者編號格式，X-User-Id 須為正整數&#x27;, 401);
+        }
+        $rows = call_sp($pdo, &#x27;CALL sp_get_user_profile(?)&#x27;, [(int) $rawUserId]);
+        return format_user_row($rows[0]);
+    }
+
+    json_error(&#x27;請先登入&#x27;, 401);
+}
+</code></pre>
+      <h3>設計重點</h3>
+      <p>資料庫僅儲存 Token 的 SHA-256 雜湊值，即使資料表外洩也無法反推有效登入憑證。</p>
+    </section>
+
+    <nav class="prev-next" aria-label="頁面導覽">  <a class="prev" href="./get_bearer_token.html"><span class="dir">← 上一篇</span><span class="title">get_bearer_token()</span></a>  <a class="next" href="./require_role.html"><span class="dir">下一篇 →</span><span class="title">require_role()</span></a></nav>
+  </div>
+</body>
+</html>

@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>路由與部署入口（public/ &amp; Docker） - 系統技術說明書</title>
+  <link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+  <div class="container">
+    <nav class="breadcrumbs" aria-label="麵包屑導覽">
+      <a href="../index.html">首頁</a><span class="sep">/</span><span>路由與部署入口</span>
+    </nav>
+
+    <header class="header">
+      <h1>路由與部署入口（public/ &amp; Docker）</h1>
+      <p>涵蓋 Apache .htaccess 重寫、Docker Compose 編排，以及 public/index.php 全部 REST API 路由分派。</p>
+      <div class="header-meta"><span><strong>包含檔案：</strong>public/.htaccess、public/index.php、Dockerfile、docker-compose.yml</span><span><strong>說明頁數：</strong>4 篇</span></div>
+    </header>
+
+    <section class="section">
+      <h2>模組定位與請求生命週期</h2>
+      <p>系統採用單一前端控制器（Front Controller）架構：Apache 透過 <code>public/.htaccess</code> 將所有 <code>/api/*</code> 請求重寫至 <code>public/index.php</code>，由路由表依 HTTP Method 與路徑分派至對應的 MySQL Stored Procedures，靜態資源則由 Apache 直接提供。</p>
+      <div class="flow-strip">
+  <div class="flow-step"><span class="step-num">Step 1</span><span class="step-title">Docker / Apache</span><span class="step-desc">php:8.3-apache 監聽 8000:80，DocumentRoot 設為 public/。</span></div>
+  <div class="flow-step"><span class="step-num">Step 2</span><span class="step-title">.htaccess 重寫</span><span class="step-desc">保留 Authorization 標頭並將 /api/* 導向 index.php。</span></div>
+  <div class="flow-step"><span class="step-num">Step 3</span><span class="step-title">CORS 與解析</span><span class="step-desc">設定跨來源標頭、攔截 OPTIONS 204、解析路徑與 JSON Body。</span></div>
+  <div class="flow-step"><span class="step-num">Step 4</span><span class="step-title">驗證與分派</span><span class="step-desc">驗證 Token/角色後呼叫 Stored Procedure 並回傳格式化 JSON。</span></div>
+</div>
+      <h3>核心技術</h3>
+      <div class="pills">
+  <a class="pill" href="../tech.html#apache-htaccess">Apache .htaccess 重寫</a>
+  <a class="pill" href="../tech.html#cors">CORS 跨來源存取</a>
+  <a class="pill" href="../tech.html#bcrypt">BCrypt 密碼雜湊</a>
+  <a class="pill" href="../tech.html#sha256-token">SHA-256 Token 雜湊</a>
+  <a class="pill" href="../tech.html#pdo-prepared">PDO 預處理語句</a>
+  <a class="pill" href="../tech.html#out-params">SP OUT 輸出參數</a>
+  <a class="pill" href="../tech.html#multi-rowset">多結果集處理</a>
+  <a class="pill" href="../tech.html#json-table">JSON_TABLE 批次解析</a>
+  <a class="pill" href="../tech.html#signal-45000">SQLSTATE 45000 錯誤碼</a>
+</div>
+    </section>
+
+    <section class="section">
+      <h2>路由與部署說明頁（共 4 篇）</h2>
+      <table>
+  <thead>
+    <tr>
+      <th>主題 / 路由群組</th>
+      <th>來源位置</th>
+      <th>涵蓋範圍</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><a href="../functions/php/htaccess_rewrite.html"><code>.htaccess 重寫與 Docker 部署設定</code></a></td>
+      <td><code>public/.htaccess (L1-L5), Dockerfile (L1-L11), docker-compose.yml (L1-L34)</code></td>
+      <td>透過 Apache mod_rewrite 將 /api/* 請求導向 public/index.php，並保留 Authorization 標頭。</td>
+    </tr>
+    <tr>
+      <td><a href="../functions/php/router_auth_admin.html"><code>路由群組：CORS、Auth、Me、Admin 與 Dashboard</code></a></td>
+      <td><code>public/index.php (L1-L299)</code></td>
+      <td>處理跨來源標頭、輸入工具函式、健康檢查、登入登出、個人資料、人員與單位管理、儀表板及參考清單。</td>
+    </tr>
+    <tr>
+      <td><a href="../functions/php/router_equipment_maint.html"><code>路由群組：設備管理與維修紀錄</code></a></td>
+      <td><code>public/index.php (L301-L526)</code></td>
+      <td>提供財產保管人查詢、登錄、異動設備，以及檢視異動歷程與維護報修紀錄的完整 REST 端點。</td>
+    </tr>
+    <tr>
+      <td><a href="../functions/php/router_inspection_scrap_ann.html"><code>路由群組：設備抽查、報廢申請與公告管理</code></a></td>
+      <td><code>public/index.php (L528-L794)</code></td>
+      <td>串接三大子系統的 Stored Procedures，涵蓋 OUT 參數、多結果集、JSON 批次輸入與跨角色協作流程。</td>
+    </tr>
+  </tbody>
+</table>
+    </section>
+
+    <nav class="prev-next" aria-label="頁面導覽">  <a class="prev" href="./common_php.html"><span class="dir">← 上一篇</span><span class="title">PHP 共用函式庫（src/）</span></a>  <a class="next" href="../tech.html"><span class="dir">下一篇 →</span><span class="title">關鍵技術索引</span></a></nav>
+  </div>
+</body>
+</html>

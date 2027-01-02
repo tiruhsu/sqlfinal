@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>設備管理與維修子系統（Equipment &amp; Maintenance Subsystem） - 模組文件</title>
+  <link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+  <div class="container">
+    <nav class="breadcrumbs">
+      <a href="../index.html">系統總覽</a> /
+      <span>設備管理與維修子系統（Equipment &amp; Maintenance Subsystem）</span>
+    </nav>
+
+    <header class="header">
+      <h1>設備管理與維修子系統（Equipment &amp; Maintenance Subsystem）</h1>
+      <p><strong>對應檔案：</strong><code>equipment_subsystem.sql</code> ｜ <strong>單元總數：</strong>17 項</p>
+      <p>負責財產保管人之設備主檔管理、自動異動紀錄（弱個體序號）、報修與維修進度追蹤、屆齡導出屬性檢視表、報廢鎖定觸發器，以及跨子系統共用的 sp_require_role。</p>
+    </header>
+
+    <section class="section">
+      <h2>模組運作流程</h2>
+      <div class="flow-strip"><div class="flow-step">共用角色驗證 sp_require_role</div><div class="flow-step">設備詳情與屆齡導出檢視表</div><div class="flow-step">交易內設備修改與異動紀錄寫入</div><div class="flow-step">維修生命週期管理與觸發器把關</div></div>
+    </section>
+
+    <section class="section">
+      <h2>包含單元清單</h2>
+      <table><thead><tr><th>單元名稱</th><th>類型</th><th>功能摘要</th></tr></thead><tbody><tr><td><a href="../functions/sql/v_custodian_list.html"><code>v_custodian_list</code></a></td><td>View</td><td>列出所有具財產保管人資格的人員基本資訊與所屬單位，供前端下拉選單使用。</td></tr><tr><td><a href="../functions/sql/v_equipment_detail.html"><code>v_equipment_detail</code></a></td><td>View</td><td>提供設備完整詳情，並即時計算導出屬性：屆齡日期（expiry_date = purchase_date + useful_life_years 年）與是否已屆齡（is_expired）。</td></tr><tr><td><a href="../functions/sql/trg_equipment_bu.html"><code>trg_equipment_bu</code></a></td><td>Trigger (BEFORE UPDATE)</td><td>鎖定「報廢申請中」的設備禁止修改基本資料，但允許報廢審核不核可時將 status 恢復為「使用中」。</td></tr><tr><td><a href="../functions/sql/trg_maintenance_bi.html"><code>trg_maintenance_bi</code></a></td><td>Trigger (BEFORE INSERT)</td><td>於新增維修紀錄前驗證：完工日期不得早於報修日期，且狀態為「已完成」時必須填寫完工日期。</td></tr><tr><td><a href="../functions/sql/trg_maintenance_bu.html"><code>trg_maintenance_bu</code></a></td><td>Trigger (BEFORE UPDATE)</td><td>於更新維修紀錄前，禁止修改「報廢申請中」設備的維修紀錄，並驗證完工日期與完成狀態規則。</td></tr><tr><td><a href="../functions/sql/sp_require_role.html"><code>sp_require_role</code></a></td><td>Stored Procedure</td><td>跨子系統共用的角色權限檢查程序，支援「財產保管人」、「設備管理人員」與「報廢處理人員」三種角色驗證。</td></tr><tr><td><a href="../functions/sql/sp_authenticate_custodian.html"><code>sp_authenticate_custodian</code></a></td><td>Stored Procedure</td><td>驗證使用者帳號啟用中且具備財產保管人（CUSTODIAN）身分，並回傳保管人基本與單位資訊。</td></tr><tr><td><a href="../functions/sql/sp_get_units.html"><code>sp_get_units</code></a></td><td>Stored Procedure</td><td>取得全校單位清單供下拉選單使用（僅限財產保管人或設備管理人員呼叫）。</td></tr><tr><td><a href="../functions/sql/sp_get_custodians.html"><code>sp_get_custodians</code></a></td><td>Stored Procedure</td><td>取得所有財產保管人清單供移交保管人或篩選使用（僅限財產保管人或設備管理人員呼叫）。</td></tr><tr><td><a href="../functions/sql/sp_create_equipment.html"><code>sp_create_equipment</code></a></td><td>Stored Procedure</td><td>由財產保管人新增一筆狀態為「使用中」的設備主檔，並於交易內以 FOR UPDATE 防止財產編號重複。</td></tr><tr><td><a href="../functions/sql/sp_get_equipment_list.html"><code>sp_get_equipment_list</code></a></td><td>Stored Procedure</td><td>查詢目前保管人名下的設備清單，支援財產編號關鍵字、設備名稱關鍵字、單位、狀態與是否屆齡多條件篩選。</td></tr><tr><td><a href="../functions/sql/sp_get_equipment_detail.html"><code>sp_get_equipment_detail</code></a></td><td>Stored Procedure</td><td>查詢單一設備完整詳情，並強制驗證該設備存在且屬於目前保管人本人。</td></tr><tr><td><a href="../functions/sql/sp_update_equipment.html"><code>sp_update_equipment</code></a></td><td>Stored Procedure</td><td>於單一交易內以 JSON Patch 修改設備資料，並自動比對前後值、依弱個體序號寫入「存放位置變更」、「保管人變更」或「其他資料修正」異動紀錄。</td></tr><tr><td><a href="../functions/sql/sp_get_equipment_change_logs.html"><code>sp_get_equipment_change_logs</code></a></td><td>Stored Procedure</td><td>查詢本人保管之單一設備所有歷史異動紀錄（依 change_seq 降冪排列）。</td></tr><tr><td><a href="../functions/sql/sp_get_equipment_maintenance.html"><code>sp_get_equipment_maintenance</code></a></td><td>Stored Procedure</td><td>查詢本人保管之單一設備所有維修紀錄（依報修日期與 repair_id 降冪排列）。</td></tr><tr><td><a href="../functions/sql/sp_create_maintenance.html"><code>sp_create_maintenance</code></a></td><td>Stored Procedure</td><td>為本人保管且非「報廢申請中」的設備新增一筆報修紀錄（預設狀態為「待維修」）。</td></tr><tr><td><a href="../functions/sql/sp_update_maintenance.html"><code>sp_update_maintenance</code></a></td><td>Stored Procedure</td><td>以 JSON Patch 更新本人保管設備之既有維修紀錄進度與完工日期，並受交易鎖定與 trg_maintenance_bu 雙重保護。</td></tr></tbody></table>
+    </section>
+
+    <section class="section">
+      <h2>使用到的核心技術</h2>
+      <div class="pills"><a class="pill" href="../tech.html#views">MySQL Views 檢視表</a><a class="pill" href="../tech.html#triggers">MySQL Triggers 觸發器</a><a class="pill" href="../tech.html#date-add-leap">DATE_ADD 屆齡計算</a><a class="pill" href="../tech.html#sql-transaction">SQL Transaction 交易</a><a class="pill" href="../tech.html#for-update">SELECT ... FOR UPDATE</a><a class="pill" href="../tech.html#json-table">JSON_TABLE / JSON 函式</a><a class="pill" href="../tech.html#weak-entity">弱個體與複合主鍵</a><a class="pill" href="../tech.html#signal-45000">SIGNAL SQLSTATE &#x27;45000&#x27;</a></div>
+      <p style="margin-top: 0.75rem;"><a href="../tech.html">查看完整技術參考手冊 &rarr;</a></p>
+    </section>
+
+    <nav class="prev-next">
+      <a href="user_subsystem.html">&larr; 使用者與單位管理子系統</a>
+      <a href="../index.html">返回系統總覽 &rarr;</a>
+    </nav>
+  </div>
+</body>
+</html>

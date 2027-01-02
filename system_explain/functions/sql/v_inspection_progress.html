@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>v_inspection_progress - 設備抽查子系統 (inspection_subsystem) | sqlfinal</title>
+    <link rel="stylesheet" href="../../assets/doc.css">
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>v_inspection_progress</h1>
+            <p>View · 來源：<code>inspection_subsystem.sql</code></p>
+        </div>
+        <div class="breadcrumbs">
+            <a href="../../index.html">首頁</a> / <a href="../../modules/inspection_subsystem.html">設備抽查子系統 (inspection_subsystem)</a> / v_inspection_progress
+        </div>
+
+        <div class="section">
+            <h2>功能摘要</h2>
+            <p>統計各次抽查作業的受檢總數、已通知數、已抽查數、缺失改善中數與已結案數。</p>
+        </div>
+
+        <div class="section">
+            <h2>執行流程</h2>
+            <div class="flow-strip"><div class="flow-step">FROM INSPECTION_TASK</div><div class="flow-step">LEFT JOIN AUDIT_RECORD</div><div class="flow-step">GROUP BY task_id</div><div class="flow-step">COUNT / SUM 各階段進度</div></div>
+        </div>
+
+        <div class="section">
+            <h2>呼叫鏈與關聯</h2>
+            <ul><li><strong>呼叫的預存程序：</strong>無</li><li><strong>所屬來源檔案：</strong><code>inspection_subsystem.sql</code></li><li><strong>所屬模組頁面：</strong><a href="../../modules/inspection_subsystem.html">設備抽查子系統 (inspection_subsystem)</a></li></ul>
+        </div>
+
+        <div class="section">
+            <h2>輸入參數 / 觸發條件</h2>
+            <p>檢視表（View）無參數，直接以 <code>SELECT * FROM `v_inspection_progress`</code> 查詢。</p>
+        </div>
+
+        <div class="section">
+            <h2>輸出與副作用</h2>
+            <table class="table">
+        <thead><tr><th>物件類型</th><th>輸出與資料庫副作用</th></tr></thead>
+        <tbody><tr><td>View</td><td>回傳每個抽查作業（task_id）的即時進度統計。</td></tr></tbody>
+    </table>
+        </div>
+
+        <div class="section">
+            <h2>錯誤條件（SQLSTATE 45000）</h2>
+            <p>本物件未直接拋出 <code>SIGNAL SQLSTATE '45000'</code>，錯誤由呼叫的子程序或底層約束處理。</p>
+        </div>
+
+        <div class="section">
+            <h2>原始 SQL 程式碼</h2>
+            <pre class="code">CREATE OR REPLACE VIEW `v_inspection_progress` AS
+SELECT t.`task_id`, t.`academic_year`, t.`start_date`, t.`end_date`,
+       COUNT(a.`audit_id`) AS `total_count`,
+       COUNT(a.`notify_date`) AS `notified_count`,
+       COUNT(a.`audit_date`) AS `audited_count`,
+       COALESCE(SUM(a.`audit_status` = &#x27;缺失改善中&#x27;), 0) AS `improving_count`,
+       COALESCE(SUM(a.`audit_status` = &#x27;已結案&#x27;), 0) AS `closed_count`
+  FROM `INSPECTION_TASK` t
+  LEFT JOIN `AUDIT_RECORD` a ON a.`task_id` = t.`task_id`
+ GROUP BY t.`task_id`;</pre>
+        </div>
+
+        <div class="section">
+            <h2>相關技術標籤</h2>
+            <div class="pills"><a class="pill" href="../../tech.html#views">MySQL Views</a><a class="pill" href="../../tech.html#only-full-group-by">ONLY_FULL_GROUP_BY</a></div>
+        </div>
+
+        <div class="prev-next">
+            <a href="v_defect_tracking.html">&larr; v_defect_tracking</a>
+            <a href="../../modules/inspection_subsystem.html">模組總覽</a>
+            <a href="trg_audit_bi.html">trg_audit_bi &rarr;</a>
+        </div>
+    </div>
+</body>
+</html>

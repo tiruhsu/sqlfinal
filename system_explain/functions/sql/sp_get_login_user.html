@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>sp_get_login_user - SQL 單元文件</title>
+  <link rel="stylesheet" href="../../assets/doc.css">
+</head>
+<body>
+  <div class="container">
+    <nav class="breadcrumbs">
+      <a href="../../index.html">系統總覽</a> /
+      <a href="../../modules/user_subsystem.html">使用者與單位管理子系統（User &amp; Unit Subsystem）</a> /
+      <span>sp_get_login_user</span>
+    </nav>
+
+    <header class="header">
+      <h1>sp_get_login_user</h1>
+      <p><strong>類型：</strong>Stored Procedure ｜ <strong>來源檔案：</strong><code>user_subsystem.sql</code></p>
+      <p>依登入帳號查詢 user_id、password_hash 與 is_active，供 PHP 層進行 Bcrypt 密碼比對。</p>
+    </header>
+
+    <section class="section">
+      <h2>呼叫鏈（Call Chain）</h2>
+      <p>由 PHP 登入路由（<code>POST /api/auth/login</code>）呼叫。</p>
+    </section>
+
+    <section class="section">
+      <h2>執行流程</h2>
+      <div class="flow-strip"><div class="flow-step">TRIM 帳號字串</div><div class="flow-step">查詢 USER_ACCOUNT 回傳憑證驗證所需欄位</div></div>
+    </section>
+
+    <section class="section">
+      <h2>輸入規格（Input）</h2>
+      <table><thead><tr><th>參數 / 來源</th><th>型別</th><th>說明</th></tr></thead><tbody><tr><td><code>p_account</code> (IN)</td><td>VARCHAR(50)</td><td>預存程序輸入參數</td></tr></tbody></table>
+    </section>
+
+    <section class="section">
+      <h2>輸出與副作用（Output）</h2>
+      <table><thead><tr><th>輸出項目 / 欄位</th><th>型別 / 結構</th><th>說明</th></tr></thead><tbody><tr><td>登入驗證資料</td><td>0 或 1 筆</td><td>user_id, password_hash, is_active</td></tr></tbody></table>
+    </section>
+
+    <section class="section">
+      <h2>錯誤與例外處理（Errors）</h2>
+      <p>無自訂 <code>SIGNAL 45000</code> 錯誤，僅受 MySQL 內建約束保護。</p>
+    </section>
+
+    
+
+    <section class="section">
+      <h2>相關技術標籤</h2>
+      <div class="pills"><a class="pill" href="../../tech.html#bcrypt">Bcrypt 密碼雜湊</a></div>
+    </section>
+
+    <section class="section">
+      <h2>實際 SQL 原始碼</h2>
+      <pre class="code"><code>CREATE PROCEDURE `sp_get_login_user`(IN p_account VARCHAR(50))
+BEGIN
+    SELECT `user_id`, `password_hash`, `is_active`
+      FROM `USER_ACCOUNT`
+     WHERE `account` = TRIM(COALESCE(p_account, &#x27;&#x27;));
+END</code></pre>
+    </section>
+
+    <nav class="prev-next">
+      <a href="sp_require_manager.html">&larr; sp_require_manager</a>
+      <a href="sp_create_auth_token.html">sp_create_auth_token &rarr;</a>
+    </nav>
+  </div>
+</body>
+</html>

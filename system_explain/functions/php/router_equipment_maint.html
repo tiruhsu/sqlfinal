@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>路由群組：設備管理與維修紀錄 - 系統技術說明書</title>
+  <link rel="stylesheet" href="../../assets/doc.css">
+</head>
+<body>
+  <div class="container">
+    <nav class="breadcrumbs" aria-label="麵包屑導覽">
+      <a href="../../index.html">首頁</a><span class="sep">/</span><a href="../../modules/router_index.html">路由與部署入口</a><span class="sep">/</span><span>路由群組：設備管理與維修紀錄</span>
+    </nav>
+
+    <header class="header">
+      <h1>路由群組：設備管理與維修紀錄</h1>
+      <p>提供財產保管人查詢、登錄、異動設備，以及檢視異動歷程與維護報修紀錄的完整 REST 端點。</p>
+      <div class="header-meta"><span><strong>所屬模組：</strong>路由與部署入口</span><span><strong>來源檔案：</strong>public/index.php (L301-L526)</span><span><strong>層級：</strong>PHP 後端層</span></div>
+    </header>
+
+    <section class="section">
+      <h2>呼叫鏈與技術標籤</h2>
+      <div class="call-chain"><span>public/index.php</span> <span class="arrow">→</span> <span>require_authenticated_custodian()</span> <span class="arrow">→</span> <span>欄位白名單與日期驗證</span> <span class="arrow">→</span> <span>sp_*_equipment / sp_*_maintenance</span> <span class="arrow">→</span> <span>format_equipment_row() / format_maintenance_row()</span></div>
+      <h3>相關關鍵技術</h3>
+      <div class="pills">
+  <a class="pill" href="../../tech.html#pdo-prepared">PDO 預處理語句</a>
+  <a class="pill" href="../../tech.html#signal-45000">SQLSTATE 45000 錯誤碼</a>
+  <a class="pill" href="../../tech.html#triggers">MySQL 觸發器</a>
+  <a class="pill" href="../../tech.html#weak-entity">弱實體複合主鍵</a>
+  <a class="pill" href="../../tech.html#date-add-leap">DATE_ADD 閏年計算</a>
+</div>
+    </section>
+
+    <section class="section">
+      <h2>執行流程</h2>
+      <div class="flow-strip">
+  <div class="flow-step"><span class="step-num">Step 1</span><span class="step-title">保管人權限守衛</span><span class="step-desc">所有端點均呼叫 require_authenticated_custodian($pdo) 確認登入與 CUSTODIAN 角色。</span></div>
+  <div class="flow-step"><span class="step-num">Step 2</span><span class="step-title">查詢篩選與型別檢查</span><span class="step-desc">GET /api/equipment 驗證 unit_id、status（使用中/報廢申請中）、is_expired 布林字串。</span></div>
+  <div class="flow-step"><span class="step-num">Step 3</span><span class="step-title">新增與更新驗證</span><span class="step-desc">POST 端點執行欄位白名單與 is_valid_date() 檢查；PATCH 端點將 body 編碼為 JSON 交由 SP 進行部分更新。</span></div>
+  <div class="flow-step"><span class="step-num">Step 4</span><span class="step-title">URL 解碼財產編號</span><span class="step-desc">子路徑使用 rawurldecode($m[1]) 支援含特殊字元或編碼字元的 property_id。</span></div>
+</div>
+    </section>
+
+    <section class="section">
+      <h2>輸入參數</h2>
+      <table>
+  <thead>
+    <tr>
+      <th>參數 / 來源</th>
+      <th>型別 / 格式</th>
+      <th>說明</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>GET /api/equipment</code></td>
+      <td>Query: <code>property_id</code>, <code>equipment_name</code>, <code>unit_id</code>, <code>status</code>, <code>is_expired</code></td>
+      <td>呼叫 <code>sp_get_equipment_list</code> 篩選設備清單。</td>
+    </tr>
+    <tr>
+      <td><code>POST /api/equipment</code></td>
+      <td>JSON（9 個白名單欄位）</td>
+      <td>呼叫 <code>sp_create_equipment</code> 新增設備，回傳 201。</td>
+    </tr>
+    <tr>
+      <td><code>GET /api/equipment/{id}</code></td>
+      <td>路徑參數 <code>property_id</code></td>
+      <td>呼叫 <code>sp_get_equipment_detail</code> 取得單筆明細。</td>
+    </tr>
+    <tr>
+      <td><code>PATCH /api/equipment/{id}</code></td>
+      <td>JSON Patch 物件</td>
+      <td>呼叫 <code>sp_update_equipment</code> 更新設備並由資料庫寫入異動紀錄。</td>
+    </tr>
+    <tr>
+      <td><code>GET /api/equipment/{id}/change-logs</code></td>
+      <td>路徑參數 <code>property_id</code></td>
+      <td>呼叫 <code>sp_get_equipment_change_logs</code> 取得異動歷程。</td>
+    </tr>
+    <tr>
+      <td><code>GET/POST/PATCH /api/equipment/{id}/maintenance*</code></td>
+      <td>報修與維修更新資料</td>
+      <td>呼叫 <code>sp_get_equipment_maintenance</code>、<code>sp_create_maintenance</code>、<code>sp_update_maintenance</code>。</td>
+    </tr>
+  </tbody>
+</table>
+    </section>
+
+    <section class="section">
+      <h2>輸出結果</h2>
+      <table>
+  <thead>
+    <tr>
+      <th>輸出項目</th>
+      <th>型別 / 狀態碼</th>
+      <th>說明</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>成功回應</td>
+      <td><code>200 OK</code> / <code>201 Created</code></td>
+      <td>回傳經 <code>format_equipment_row</code>、<code>format_changelog_row</code>、<code>format_maintenance_row</code> 正規化之 JSON。</td>
+    </tr>
+  </tbody>
+</table>
+    </section>
+
+    <section class="section">
+      <h2>錯誤處理與狀態碼</h2>
+      <table>
+  <thead>
+    <tr>
+      <th>錯誤 / 狀態碼</th>
+      <th>觸發條件</th>
+      <th>處理方式</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>403 Forbidden</code></td>
+      <td>非保管人或非該設備保管人</td>
+      <td>PHP 層與 SP 層雙重檢查。</td>
+    </tr>
+    <tr>
+      <td><code>404 Not Found</code></td>
+      <td>查無設備或維修單</td>
+      <td>由 SP 拋出 SQLSTATE 45000 轉譯。</td>
+    </tr>
+    <tr>
+      <td><code>422 Unprocessable Entity</code></td>
+      <td>不允許的欄位 / 非法 YYYY-MM-DD 日期 / 型別錯誤</td>
+      <td>於呼叫 SP 前即攔截。</td>
+    </tr>
+  </tbody>
+</table>
+    </section>
+
+    <section class="section">
+      <h2>實際程式碼片段</h2>
+      <p>擷取自 <code>public/index.php (L301-L526)</code>：</p>
+      <pre class="code"><code>        }
+        if (!isset($body[&#x27;useful_life_years&#x27;]) || !is_int($body[&#x27;useful_life_years&#x27;])) {
+            json_error(&#x27;useful_life_years 須為正整數&#x27;, 422);
+        }
+        if (!isset($body[&#x27;purchase_amount&#x27;]) || !is_numeric($body[&#x27;purchase_amount&#x27;])) {
+            json_error(&#x27;purchase_amount 須為合法數值&#x27;, 422);
+        }
+        if (!isset($body[&#x27;unit_id&#x27;]) || !is_int($body[&#x27;unit_id&#x27;])) {
+            json_error(&#x27;unit_id 須為正整數&#x27;, 422);
+        }
+
+        $rows = call_sp(
+            $pdo,
+            &#x27;CALL sp_create_equipment(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)&#x27;,
+            [
+                (int) $actor[&#x27;user_id&#x27;],
+                isset($body[&#x27;property_id&#x27;]) ? (string) $body[&#x27;property_id&#x27;] : &#x27;&#x27;,
+                isset($body[&#x27;equipment_name&#x27;]) ? (string) $body[&#x27;equipment_name&#x27;] : &#x27;&#x27;,
+                array_key_exists(&#x27;spec_model&#x27;, $body) &amp;&amp; $body[&#x27;spec_model&#x27;] !== null ? (string) $body[&#x27;spec_model&#x27;] : null,
+                $purchaseDate,
+                $body[&#x27;useful_life_years&#x27;],
+                number_format((float) $body[&#x27;purchase_amount&#x27;], 2, &#x27;.&#x27;, &#x27;&#x27;),
+                isset($body[&#x27;funding_source&#x27;]) ? (string) $body[&#x27;funding_source&#x27;] : &#x27;&#x27;,
+                isset($body[&#x27;location&#x27;]) ? (string) $body[&#x27;location&#x27;] : &#x27;&#x27;,
+                $body[&#x27;unit_id&#x27;],
+            ]
+        );
+        json_response(format_equipment_row($rows[0]), 201);
+    }
+
+    if ($method === &#x27;GET&#x27; &amp;&amp; preg_match(&#x27;#^/api/equipment/([^/]+)/change-logs$#&#x27;, $path, $m)) {
+        $actor = require_authenticated_custodian($pdo);
+        $propertyId = rawurldecode($m[1]);
+        $rows = call_sp($pdo, &#x27;CALL sp_get_equipment_change_logs(?, ?)&#x27;, [(int) $actor[&#x27;user_id&#x27;], $propertyId]);
+        json_response(array_map(&#x27;format_changelog_row&#x27;, $rows), 200);
+    }
+
+    if ($method === &#x27;GET&#x27; &amp;&amp; preg_match(&#x27;#^/api/equipment/([^/]+)/maintenance$#&#x27;, $path, $m)) {
+        $actor = require_authenticated_custodian($pdo);
+        $propertyId = rawurldecode($m[1]);
+        $rows = call_sp($pdo, &#x27;CALL sp_get_equipment_maintenance(?, ?)&#x27;, [(int) $actor[&#x27;user_id&#x27;], $propertyId]);
+        json_response(array_map(&#x27;format_maintenance_row&#x27;, $rows), 200);
+    }
+
+    if ($method === &#x27;POST&#x27; &amp;&amp; preg_match(&#x27;#^/api/equipment/([^/]+)/maintenance$#&#x27;, $path, $m)) {
+        $actor = require_authenticated_custodian($pdo);
+        $propertyId = rawurldecode($m[1]);
+        $body = read_json_object();
+
+        $allowed = [&#x27;repair_date&#x27;, &#x27;fault_reason&#x27;, &#x27;repair_content&#x27;, &#x27;repair_status&#x27;, &#x27;completion_date&#x27;];
+        foreach (array_keys($body) as $k) {</code></pre>
+      <h3>設計重點</h3>
+      <p>路由比對順序將 <code>/change-logs</code> 與 <code>/maintenance</code> 置於通用 <code>/api/equipment/([^/]+)</code> 之前，避免子資源路徑被誤捕獲。</p>
+    </section>
+
+    <nav class="prev-next" aria-label="頁面導覽">  <a class="prev" href="./router_auth_admin.html"><span class="dir">← 上一篇</span><span class="title">路由群組：CORS、Auth、Me、Admin 與 Dashboard</span></a>  <a class="next" href="./router_inspection_scrap_ann.html"><span class="dir">下一篇 →</span><span class="title">路由群組：設備抽查、報廢申請與公告管理</span></a></nav>
+  </div>
+</body>
+</html>

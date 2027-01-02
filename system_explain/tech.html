@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>sqlfinal 關鍵技術專章（PHP 8.3 / MySQL 8.4）</title>
+  <link rel="stylesheet" href="./assets/doc.css">
+</head>
+<body>
+  <div class="container">
+    <header class="header">
+      <h1>sqlfinal 關鍵技術專章（19 項核心實作）</h1>
+      <p>深入解析 PHP 8.3、Apache 與 MySQL 8.4 在本系統中的安全性、交易一致性、錯誤傳遞與查詢設計</p>
+      <div class="pills">
+        <a class="pill" href="./index.html">&larr; 返回系統總覽</a>
+        <a class="pill" href="#sec-php-web">PHP &amp; Web 安全（6 項）</a>
+        <a class="pill" href="#sec-tx-err">交易、鎖定與錯誤（3 項）</a>
+        <a class="pill" href="#sec-mysql-adv">MySQL 進階物件與設計（6 項）</a>
+        <a class="pill" href="#sec-sp-query">SP 介面與查詢相容性（4 項）</a>
+      </div>
+    </header>
+
+    <nav class="breadcrumbs" aria-label="麵包屑導覽">
+      <a href="./index.html">首頁（系統總覽）</a> / <strong>關鍵技術專章</strong>
+    </nav>
+
+    <section class="section">
+      <h2>快速索引總表（19 項技術錨點）</h2>
+      <table class="table">
+        <thead>
+          <tr>
+            <th>分類</th>
+            <th>技術項目與錨點</th>
+            <th>主要套用位置</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>PHP &amp; Web 安全</td>
+            <td>
+              <a href="#pdo-prepared">PDO 預處理</a>、
+              <a href="#emulate-prepares">關閉模擬預處理</a>、
+              <a href="#bcrypt">bcrypt 密碼雜湊</a>、
+              <a href="#sha256-token">SHA-256 Token</a>、
+              <a href="#apache-htaccess">Apache .htaccess</a>、
+              <a href="#cors">CORS 跨來源控制</a>
+            </td>
+            <td><code>src/db.php</code>、<code>src/auth.php</code>、<code>public/.htaccess</code>、<code>public/index.php</code></td>
+          </tr>
+          <tr>
+            <td>交易、鎖定與錯誤</td>
+            <td>
+              <a href="#sql-transaction">SQL 交易控制</a>、
+              <a href="#for-update">FOR UPDATE 悲觀鎖</a>、
+              <a href="#signal-45000">SIGNAL SQLSTATE '45000'</a>
+            </td>
+            <td>各子系統 <code>*.sql</code>、<code>src/response.php</code></td>
+          </tr>
+          <tr>
+            <td>MySQL 物件與設計</td>
+            <td>
+              <a href="#json-table">JSON_TABLE</a>、
+              <a href="#triggers">Triggers 觸發器</a>、
+              <a href="#views">Views 檢視表</a>、
+              <a href="#fk-actions">外鍵約束動作</a>、
+              <a href="#weak-entity">弱實體複合主鍵</a>、
+              <a href="#utf8mb4-collation">utf8mb4 與排序規則</a>
+            </td>
+            <td><code>init.sql</code>、<code>equipment_subsystem.sql</code>、<code>inspection_subsystem.sql</code></td>
+          </tr>
+          <tr>
+            <td>SP 介面與查詢</td>
+            <td>
+              <a href="#out-params">OUT 輸出參數</a>、
+              <a href="#multi-rowset">多結果集處理</a>、
+              <a href="#date-add-leap">DATE_ADD 閏年計算</a>、
+              <a href="#only-full-group-by">ONLY_FULL_GROUP_BY</a>
+            </td>
+            <td><code>src/db.php</code>、<code>inspection_subsystem.sql</code>、<code>dashboard_subsystem.sql</code></td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- ======================== 第一類：PHP & Web 安全 ======================== -->
+    <section id="sec-php-web" class="section anchor">
+      <h2>一、PHP 8.3 與 Web 安全機制</h2>
+
+      <article id="pdo-prepared" class="anchor">
+        <h3>1. PDO 預處理語句（Prepared Statements）</h3>
+        <p>
+          <strong>在 sqlfinal 中的用途：</strong>所有 PHP 對資料庫的呼叫（包含 <code>CALL sp_*</code> 與輔助查詢）一律透過 <code>src/db.php</code> 中的 <code>$pdo->prepare($sql)</code> 與 <code>$stmt->execute($params)</code> 執行，完全避免以字串拼接 SQL 參數。
+        </p>
+        <p>
+          <strong>技術效益：</strong>將 SQL 指令結構與使用者輸入資料分離，從根本杜絕 SQL Injection 攻擊，同時讓 <code>call_sp()</code>、<code>call_sp_all()</code> 與 <code>call_sp_out()</code> 具備一致且安全的參數綁定介面。
+        </p>
+        <pre class="code"><span class="pl">$stmt</span> = <span class="pl">$pdo</span>-&gt;<span class="fn">prepare</span>(<span class="str">'CALL sp_resolve_auth_token(?)'</span>);
+<span class="pl">$stmt</span>-&gt;<span class="fn">execute</span>([<span class="pl">$hash</span>]);</pre>
+      </article>
+
+      <article id="emulate-prepares" class="anchor">
+        <h3>2. 關閉模擬預處理（PDO::ATTR_EMULATE_PREPARES =&gt; false）</h3>
+        <p>
+          <strong>在 sqlfinal 中的用途：</strong>在 <code>src/db.php</code> 的 <code>get_pdo()</code> 中明確設定 <code>PDO::ATTR_EMULATE_PREPARES =&gt; false</code>，強制使用 MySQL 8.4 原生二進位預處理協定（Native Prepared Statements）。
+        </p>
+        <p>
+          <strong>技術效益：</strong>除了強化防注入安全性，也能保留資料庫欄位的原生型別（例如整數與浮點數不會全部被轉成字串），並確保搭配 <code>CALL</code> 呼叫 Stored Procedures 時，參數綁定與結果集游標行為完全符合 MySQL 伺服器端語意。
+        </p>
+        <pre class="code"><span class="pl">$pdo</span> = <span class="kw">new</span> <span class="dt">PDO</span>(<span class="pl">$dsn</span>, <span class="pl">$user</span>, <span class="pl">$pass</span>, [
+    <span class="dt">PDO</span>::ATTR_ERRMODE =&gt; <span class="dt">PDO</span>::ERRMODE_EXCEPTION,
+    <span class="dt">PDO</span>::ATTR_DEFAULT_FETCH_MODE =&gt; <span class="dt">PDO</span>::FETCH_ASSOC,
+    <span class="dt">PDO</span>::ATTR_EMULATE_PREPARES =&gt; <span class="kw">false</span>,
+]);</pre>
+      </article>
+
+      <article id="bcrypt" class="anchor">
+        <h3>3. bcrypt 密碼雜湊（password_hash / password_verify）</h3>
+        <p>
+          <strong>在 sqlfinal 中的用途：</strong>使用者密碼絕不以明文或快速雜湊（如 MD5/SHA-1）存入資料庫。建立帳號與變更密碼時由 PHP 端使用 <code>password_hash($password, PASSWORD_BCRYPT)</code> 產生含隨機鹽值（Salt）的雜湊字串；登入時先透過 Stored Procedure 取出該帳號的雜湊值，再由 PHP 端呼叫 <code>password_verify()</code> 進行常數時間比對。
+        </p>
+        <p>
+          <strong>技術效益：</strong>bcrypt 內建計算成本因子（Cost Factor）與隨機鹽，能有效抵禦彩虹表與 GPU 暴力破解，同時避免密碼明文暴露於 MySQL 查詢日誌中。
+        </p>
+      </article>
+
+      <article id="sha256-token" class="anchor">
+        <h3>4. SHA-256 Bearer Token 雜湊儲存</h3>
+        <p>
+          <strong>在 sqlfinal 中的用途：</strong>登入成功後，PHP 端以密碼學安全亂數（<code>random_bytes()</code>）產生高熵 Bearer Token 回傳給前端，但存入資料庫 <code>auth_token</code> 資料表時僅儲存 <code>hash('sha256', $token)</code>。每次 API 請求進入 <code>src/auth.php</code> 的 <code>require_authenticated_user()</code> 時，會即時計算收到的 Token 之 SHA-256 雜湊值，再呼叫 <code>sp_resolve_auth_token(?)</code> 驗證有效性與使用者啟用狀態。
+        </p>
+        <p>
+          <strong>技術效益：</strong>即使資料庫備份或資料表外洩，攻擊者也無法從 SHA-256 雜湊還原出可用於冒充身分的原始 Bearer Token；且因 Token 本身具備高隨機性，使用 SHA-256 即可兼顧防碰撞安全與高頻 API 驗證效能。
+        </p>
+      </article>
+
+      <article id="apache-htaccess" class="anchor">
+        <h3>5. Apache .htaccess 路由重寫與 Authorization 標頭保留</h3>
+        <p>
+          <strong>在 sqlfinal 中的用途：</strong><code>public/.htaccess</code> 作為前端靜態檔案與後端 API 的統一入口守門員：設定 <code>DirectoryIndex index.html</code> 讓根路徑直接回傳 SPA 頁面；並透過 <code>RewriteRule ^api(/.*)?$ index.php [QSA,L]</code> 將所有 <code>/api/*</code> 請求導向單一前端控制器 <code>public/index.php</code>。
+        </p>
+        <p>
+          <strong>關鍵細節：</strong>Apache 在某些 SAPI/轉發設定下會預設剝除 <code>Authorization</code> 標頭，因此 <code>.htaccess</code> 明確加入 <code>RewriteCond %{HTTP:Authorization} .</code> 與 <code>RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]</code>，配合 <code>src/auth.php</code> 依序讀取 <code>HTTP_AUTHORIZATION</code>、<code>REDIRECT_HTTP_AUTHORIZATION</code> 與 <code>getallheaders()</code>，確保 Bearer Token 在任何部署環境都能可靠取得。
+        </p>
+      </article>
+
+      <article id="cors" class="anchor">
+        <h3>6. CORS 跨來源資源共享控制</h3>
+        <p>
+          <strong>在 sqlfinal 中的用途：</strong><code>public/index.php</code> 頂部讀取環境變數 <code>CORS_ORIGINS</code>（預設 <code>*</code>，支援逗號分隔白名單），動態輸出 <code>Access-Control-Allow-Origin</code>；若採白名單模式則額外加上 <code>Access-Control-Allow-Credentials: true</code> 與 <code>Vary: Origin</code> 避免快取污染。同時允許 <code>GET, POST, PATCH, DELETE, OPTIONS</code> 與自訂標頭 <code>Content-Type, X-User-Id, Authorization</code>，並在收到 <code>OPTIONS</code> 預檢請求時直接回傳 <code>204 No Content</code> 結束執行。
+        </p>
+      </article>
+    </section>
+
+    <!-- ======================== 第二類：交易、鎖定與錯誤 ======================== -->
+    <section id="sec-tx-err" class="section anchor">
+      <h2>二、交易一致性、鎖定與錯誤傳遞</h2>
+
+      <article id="sql-transaction" class="anchor">
+        <h3>7. SQL 交易控制（START TRANSACTION / COMMIT / ROLLBACK）</h3>
+        <p>
+          <strong>在 sqlfinal 中的用途：</strong>所有涉及多表寫入或狀態聯動的 Stored Procedures（例如：建立設備異動並寫入 <code>equipment_change_log</code>、批次指派年度稽核、核定報廢並同步更新設備狀態為已報廢）皆在程序內宣告 <code>EXIT HANDLER FOR SQLEXCEPTION</code>，於發生任何錯誤時自動 <code>ROLLBACK</code> 並使用 <code>RESIGNAL</code> 將原始錯誤往上拋出，確保全部成功才 <code>COMMIT</code>。
+        </p>
+        <p>
+          <strong>技術效益：</strong>保證跨表資料滿足 ACID 原子性，避免出現「報廢單已核准但設備狀態未更新」或「稽核任務已建立但設備清單寫入失敗」的半成品狀態。
+        </p>
+      </article>
+
+      <article id="for-update" class="anchor">
+        <h3>8. 悲觀列鎖定（SELECT ... FOR UPDATE）</h3>
+        <p>
+          <strong>在 sqlfinal 中的用途：</strong>在併發敏感的狀態機轉換流程中（例如：同一筆設備同時被兩次提交報廢申請、兩位承辦人同時審核同一張報廢單、或同時計算 <code>change_seq</code> / <code>defect_seq</code> 下一序號），Stored Procedure 會在交易內先執行 <code>SELECT ... FOR UPDATE</code> 鎖定目標資料列。
+        </p>
+        <p>
+          <strong>技術效益：</strong>防止 Lost Update 與 Race Condition，確保序號遞增不衝突、且狀態檢查與狀態更新之間不會被其他併發交易插隊破壞。
+        </p>
+      </article>
+
+      <article id="signal-45000" class="anchor">
+        <h3>9. 自訂商業規則例外（SIGNAL SQLSTATE '45000'）</h3>
+        <p>
+          <strong>在 sqlfinal 中的用途：</strong>MySQL 8.4 的 Stored Procedures 與 Triggers 在偵測到違反商業邏輯（例如：帳號停用、權限不足、設備非使用中狀態不可報廢、複查狀態不符）時，統一拋出 <code>SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = '[409] 該設備已有審核中的報廢申請'</code>。
+        </p>
+        <p>
+          <strong>與 PHP 層的協作：</strong><code>src/response.php</code> 的 <code>handle_pdo_exception()</code> 會攔截 <code>SQLSTATE '45000'</code>，透過正規表示式 <code>/^\[(\d{3})\]\s*(.+)$/us</code> 解析前綴 HTTP 狀態碼（若無前綴則依關鍵字「權限不足」對應 403、「查無」對應 404，其餘對應 422），將資料庫規則無縫轉譯為精準的 RESTful HTTP 錯誤回應。
+        </p>
+      </article>
+    </section>
+
+    <!-- ======================== 第三類：MySQL 進階物件與設計 ======================== -->
+    <section id="sec-mysql-adv" class="section anchor">
+      <h2>三、MySQL 8.4 進階物件與資料庫正規化設計</h2>
+
+      <article id="json-table" class="anchor">
+        <h3>10. JSON_TABLE 批次 JSON 陣列解析</h3>
+        <p>
+          <strong>在 sqlfinal 中的用途：</strong>在年度稽核子系統（<code>inspection_subsystem.sql</code>）建立稽核任務或批次指派受檢設備時，API 僅需傳入一個 JSON 陣列（例如多個 <code>property_id</code>），Stored Procedure 內部利用 MySQL 8.4 的 <code>JSON_TABLE(p_property_ids, '$[*]' COLUMNS (...))</code> 將 JSON 陣列直接展開為關聯式暫存結果集進行 <code>JOIN</code> 驗證與批次 <code>INSERT</code>。
+        </p>
+        <p>
+          <strong>技術效益：</strong>大幅減少 PHP 與 MySQL 之間的網路往返次數（Round-trips），並讓整批指派操作能在單一資料庫交易內原子完成。
+        </p>
+      </article>
+
+      <article id="triggers" class="anchor">
+        <h3>11. 資料庫觸發器（Triggers）</h3>
+        <p>
+          <strong>在 sqlfinal 中的用途：</strong>用於強制執行跨操作一致的底層不變量（Invariants）與自動化紀錄，例如在資料寫入或更新前後自動檢核日期合理性、保護關鍵狀態不被非法跳轉，或自動同步稽核／異動衍生欄位。
+        </p>
+        <p>
+          <strong>技術效益：</strong>即使未來有其他管理腳本或維護工具直接操作資料表，商業約束仍由資料庫引擎強制把關，不會因繞過 API 層而失效。
+        </p>
+      </article>
+
+      <article id="views" class="anchor">
+        <h3>12. 檢視表（Views）</h3>
+        <p>
+          <strong>在 sqlfinal 中的用途：</strong>將高頻重複使用的多表關聯（如使用者整合單位與三角色旗標、設備整合保管人與到期日計算、報廢單整合申請人／審核人與進度階段、公告整合有效狀態）封裝為唯讀 <code>VIEW</code>。
+        </p>
+        <p>
+          <strong>技術效益：</strong>避免在各個 Stored Procedure 中重複撰寫冗長的 <code>JOIN</code> 與計算公式，確保全系統對「是否到期」、「報廢進度」、「公告是否生效」等衍生欄位擁有一致的單一真實來源（Single Source of Truth）。
+        </p>
+      </article>
+
+      <article id="fk-actions" class="anchor">
+        <h3>13. 外鍵參照完整性與聯動動作（FK Actions）</h3>
+        <p>
+          <strong>在 sqlfinal 中的用途：</strong><code>init.sql</code> 依業務語意精細配置外鍵的 <code>ON DELETE</code> 與 <code>ON UPDATE</code> 行為：
+        </p>
+        <ul>
+          <li><code>ON DELETE RESTRICT</code>：保護仍有下屬人員的單位、仍有保管設備或申請紀錄的使用者，防止誤刪核心主檔。</li>
+          <li><code>ON DELETE CASCADE</code>：用於強相依的附屬資料（如使用者刪除時連帶清除其 <code>auth_token</code>，或主紀錄刪除時連帶清除弱實體明細）。</li>
+          <li><code>ON DELETE SET NULL</code>：用於可選的關聯參考（如審核人或歷史參照），確保主檔異動時不破壞稽核軌跡。</li>
+        </ul>
+      </article>
+
+      <article id="weak-entity" class="anchor">
+        <h3>14. 弱實體與複合主鍵（Weak Entity）</h3>
+        <p>
+          <strong>在 sqlfinal 中的用途：</strong>系統中有兩張典型的弱實體資料表：<code>equipment_change_log</code>（主鍵為 <code>(property_id, change_seq)</code>）與 <code>audit_defect</code>（主鍵為 <code>(audit_id, defect_seq)</code>）。它們無法脫離所屬設備或稽核紀錄獨立存在，且各自擁有從 1 開始遞增的區域序號（Partial Key）。
+        </p>
+        <p>
+          <strong>技術效益：</strong>直接對應實體關聯模型（ER Model）語意，讓每筆設備的異動履歷與每次稽核的缺失編號都能自然呈現為「第 1 項、第 2 項…」，並透過 InnoDB 叢集索引（Clustered Index）讓依主體查詢明細時具備極佳的磁碟局部性與效能。
+        </p>
+      </article>
+
+      <article id="utf8mb4-collation" class="anchor">
+        <h3>15. utf8mb4 字元集與 utf8mb4_unicode_ci 排序規則</h3>
+        <p>
+          <strong>在 sqlfinal 中的用途：</strong>資料庫建立（<code>init.sql</code>）與 PHP 連線初始化（<code>src/db.php</code> 的 DSN <code>charset=utf8mb4</code> 加上 <code>SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci</code>）全程統一採用 4-byte 完整 UTF-8 編碼與 <code>utf8mb4_unicode_ci</code>。
+        </p>
+        <p>
+          <strong>技術效益：</strong>完整支援繁體中文難字、特殊符號與 Emoji 不會截斷或亂碼，並確保 Stored Procedure 內部字面量、參數變數與資料表欄位之間的比對不會發生 <code>Illegal mix of collations (HY000/1267)</code> 錯誤。
+        </p>
+      </article>
+    </section>
+
+    <!-- ======================== 第四類：SP 介面與查詢相容性 ======================== -->
+    <section id="sec-sp-query" class="section anchor">
+      <h2>四、Stored Procedure 呼叫介面與查詢相容性</h2>
+
+      <article id="out-params" class="anchor">
+        <h3>16. Stored Procedure OUT 輸出參數與使用者變數</h3>
+        <p>
+          <strong>在 sqlfinal 中的用途：</strong>部分新增型 Stored Procedures（例如建立報廢申請、建立維修單或任務）使用 <code>OUT p_new_id INT</code> 回傳新產生的主鍵。由於 MySQL PDO 無法直接以 PHP 參考變數綁定 <code>OUT</code> 參數，<code>src/db.php</code> 提供 <code>call_sp_out()</code>：先呼叫 <code>CALL sp_xxx(?, @new_id)</code> 並釋放所有游標，再執行 <code>SELECT @new_id</code> 取回輸出值。
+        </p>
+        <pre class="code"><span class="pl">$id</span> = <span class="fn">call_sp_out</span>(<span class="pl">$pdo</span>, <span class="str">'CALL sp_create_scrap(?, ?, ?, @out_id)'</span>, [<span class="pl">$pid</span>, <span class="pl">$uid</span>, <span class="pl">$reason</span>], <span class="str">'@out_id'</span>);</pre>
+      </article>
+
+      <article id="multi-rowset" class="anchor">
+        <h3>17. 多結果集處理與游標釋放（nextRowset / closeCursor）</h3>
+        <p>
+          <strong>在 sqlfinal 中的用途：</strong>MySQL Stored Procedures 即使只回傳一個資料表，底層協定仍會附帶一個代表執行狀態的額外空結果集；而像 <code>sp_get_audit_results</code> 等複合查詢更會一次回傳多個結果集（例如結果集 1 為稽核主表、結果集 2 為缺失明細）。
+        </p>
+        <p>
+          <strong>技術實作：</strong><code>src/db.php</code> 的 <code>call_sp()</code> 會在取完第一組資料後迴圈呼叫 <code>while ($stmt-&gt;nextRowset()) {}</code> 並執行 <code>$stmt-&gt;closeCursor()</code>，徹底避免 PDO 拋出 <code>SQLSTATE[HY000]: General error: 2014 Cannot execute queries while other unbuffered queries are active</code>；而 <code>call_sp_all()</code> 則以 <code>do { ... } while ($stmt-&gt;nextRowset());</code> 完整收集所有非空結果集。
+        </p>
+      </article>
+
+      <article id="date-add-leap" class="anchor">
+        <h3>18. DATE_ADD 年限到期日與閏年處理</h3>
+        <p>
+          <strong>在 sqlfinal 中的用途：</strong>設備管理子系統需依據購置日期（<code>purchase_date</code>）與使用年限（<code>useful_life_years</code>）計算報廢／到期基準日 <code>expiry_date</code>，並據此判斷 <code>is_expired</code>。資料庫端統一使用 <code>DATE_ADD(purchase_date, INTERVAL useful_life_years YEAR)</code>。
+        </p>
+        <p>
+          <strong>技術效益：</strong>相較於直接加上 <code>365 * years</code> 天數會因閏年產生誤差，MySQL 原生 <code>DATE_ADD(..., INTERVAL n YEAR)</code> 會正確處理 2 月 29 日跨非閏年時自動對齊至 2 月 28 日的曆法規則，確保財產年限判定精準無誤。
+        </p>
+      </article>
+
+      <article id="only-full-group-by" class="anchor">
+        <h3>19. ONLY_FULL_GROUP_BY 嚴格聚合相容性</h3>
+        <p>
+          <strong>在 sqlfinal 中的用途：</strong>MySQL 8.4 預設啟用 <code>ONLY_FULL_GROUP_BY</code> SQL Mode，要求 <code>SELECT</code> 清單中所有未出現在聚合函數內的欄位，必須明確列於 <code>GROUP BY</code> 子句或對主鍵具備函數相依性（Functional Dependency）。
+        </p>
+        <p>
+          <strong>技術實作：</strong>本系統在稽核任務進度統計（<code>inspection_subsystem.sql</code>）與多角色儀表板統計（<code>dashboard_subsystem.sql</code>）中，所有聚合查詢皆嚴格遵守 <code>ONLY_FULL_GROUP_BY</code> 規範（使用 <code>COUNT()</code>、<code>SUM(CASE WHEN ...)</code> 與完整 <code>GROUP BY</code> 或子查詢分層聚合），不依賴關閉嚴格模式，確保在任何標準 MySQL 8.4 環境下皆可穩定執行且結果具決定性。
+        </p>
+      </article>
+    </section>
+
+    <footer class="section" style="text-align: center; color: #64748b; font-size: 0.85rem;">
+      sqlfinal 關鍵技術專章 &bull; <a href="./index.html">返回系統總覽</a>
+    </footer>
+  </div>
+</body>
+</html>

@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>sp_update_equipment - SQL 單元文件</title>
+  <link rel="stylesheet" href="../../assets/doc.css">
+</head>
+<body>
+  <div class="container">
+    <nav class="breadcrumbs">
+      <a href="../../index.html">系統總覽</a> /
+      <a href="../../modules/equipment_subsystem.html">設備管理與維修子系統（Equipment &amp; Maintenance Subsystem）</a> /
+      <span>sp_update_equipment</span>
+    </nav>
+
+    <header class="header">
+      <h1>sp_update_equipment</h1>
+      <p><strong>類型：</strong>Stored Procedure ｜ <strong>來源檔案：</strong><code>equipment_subsystem.sql</code></p>
+      <p>於單一交易內以 JSON Patch 修改設備資料，並自動比對前後值、依弱個體序號寫入「存放位置變更」、「保管人變更」或「其他資料修正」異動紀錄。</p>
+    </header>
+
+    <section class="section">
+      <h2>呼叫鏈（Call Chain）</h2>
+      <p>由 PHP 設備路由（<code>PATCH /api/equipment/{property_id}</code>）呼叫。</p>
+    </section>
+
+    <section class="section">
+      <h2>執行流程</h2>
+      <div class="flow-strip"><div class="flow-step">CALL sp_require_role + JSON_TABLE 檢查白名單（禁止改 status）</div><div class="flow-step">START TRANSACTION + FOR UPDATE 鎖定設備並檢查權限與非報廢申請中</div><div class="flow-step">逐欄解析驗證並比對舊值與新值</div><div class="flow-step">UPDATE EQUIPMENT 並遞增 change_seq 寫入 EQUIPMENT_CHANGE_LOG</div><div class="flow-step">COMMIT 並回傳 v_equipment_detail</div></div>
+    </section>
+
+    <section class="section">
+      <h2>輸入規格（Input）</h2>
+      <table><thead><tr><th>參數 / 來源</th><th>型別</th><th>說明</th></tr></thead><tbody><tr><td><code>p_actor_id</code> (IN)</td><td>INT</td><td>預存程序輸入參數</td></tr><tr><td><code>p_property_id</code> (IN)</td><td>VARCHAR(30)</td><td>預存程序輸入參數</td></tr><tr><td><code>p_patch_json</code> (IN)</td><td>JSON</td><td>預存程序輸入參數</td></tr></tbody></table>
+    </section>
+
+    <section class="section">
+      <h2>輸出與副作用（Output）</h2>
+      <table><thead><tr><th>輸出項目 / 欄位</th><th>型別 / 結構</th><th>說明</th></tr></thead><tbody><tr><td>更新後設備詳情</td><td>1 筆 (v_equipment_detail)</td><td>同步寫入 0~3 筆 EQUIPMENT_CHANGE_LOG</td></tr></tbody></table>
+    </section>
+
+    <section class="section">
+      <h2>錯誤與例外處理（Errors）</h2>
+      <table><thead><tr><th>狀態碼 / 錯誤類型</th><th>觸發條件與訊息</th></tr></thead><tbody><tr><td>HTTP 422 / SQLSTATE 45000</td><td>修改資料必須為 JSON 物件</td></tr><tr><td>HTTP 422 / SQLSTATE 45000</td><td>包含不允許或未定義的修改欄位（不可直接修改 status）</td></tr><tr><td>HTTP 404 / SQLSTATE 45000</td><td>查無此財產編號之設備</td></tr><tr><td>HTTP 403 / SQLSTATE 45000</td><td>您無權存取或操作非本人保管之設備</td></tr><tr><td>HTTP 409 / SQLSTATE 45000</td><td>此設備目前為「報廢申請中」，禁止修改設備資料</td></tr><tr><td>HTTP 422 / SQLSTATE 45000</td><td>欄位 equipment_name 不可設為 null</td></tr><tr><td>HTTP 422 / SQLSTATE 45000</td><td>設備名稱不可為空白</td></tr><tr><td>HTTP 422 / SQLSTATE 45000</td><td>欄位 purchase_date 不可設為 null</td></tr><tr><td>HTTP 422 / SQLSTATE 45000</td><td>欄位 useful_life_years 不可設為 null</td></tr><tr><td>HTTP 422 / SQLSTATE 45000</td><td>使用年限須大於 0</td></tr><tr><td>HTTP 422 / SQLSTATE 45000</td><td>欄位 purchase_amount 不可設為 null</td></tr><tr><td>HTTP 422 / SQLSTATE 45000</td><td>購入金額須大於等於 0</td></tr><tr><td>HTTP 422 / SQLSTATE 45000</td><td>欄位 funding_source 不可設為 null</td></tr><tr><td>HTTP 422 / SQLSTATE 45000</td><td>經費來源不可為空白</td></tr><tr><td>HTTP 422 / SQLSTATE 45000</td><td>欄位 location 不可設為 null</td></tr><tr><td>HTTP 422 / SQLSTATE 45000</td><td>存放位置不可為空白</td></tr><tr><td>HTTP 422 / SQLSTATE 45000</td><td>欄位 unit_id 不可設為 null</td></tr><tr><td>HTTP 422 / SQLSTATE 45000</td><td>所屬單位編號不存在</td></tr><tr><td>HTTP 422 / SQLSTATE 45000</td><td>欄位 custodian_id 不可設為 null</td></tr><tr><td>HTTP 422 / SQLSTATE 45000</td><td>新保管人編號不存在或不具備財產保管人資格</td></tr></tbody></table>
+    </section>
+
+    
+
+    <section class="section">
+      <h2>相關技術標籤</h2>
+      <div class="pills"><a class="pill" href="../../tech.html#weak-entity">弱個體與複合主鍵</a><a class="pill" href="../../tech.html#sql-transaction">SQL Transaction 交易</a><a class="pill" href="../../tech.html#for-update">SELECT ... FOR UPDATE</a><a class="pill" href="../../tech.html#signal-45000">SIGNAL SQLSTATE &#x27;45000&#x27;</a><a class="pill" href="../../tech.html#json-table">JSON_TABLE / JSON 函式</a></div>
+    </section>
+
+    <section class="section">
+      <h2>實際 SQL 原始碼</h2>
+      <pre class="code"><code>CREATE PROCEDURE `sp_update_equipment`(
+    IN p_actor_id INT,
+    IN p_property_id VARCHAR(30),
+    IN p_patch_json JSON
+)
+BEGIN
+    DECLARE v_invalid_keys INT DEFAULT 0;
+    DECLARE v_old_name VARCHAR(100);
+    DECLARE v_old_spec VARCHAR(100);
+    DECLARE v_old_pdate DATE;
+    DECLARE v_old_life INT;
+    DECLARE v_old_amount DECIMAL(12, 2);
+    DECLARE v_old_funding VARCHAR(50);
+    DECLARE v_old_loc VARCHAR(100);
+    DECLARE v_old_status VARCHAR(20);
+    DECLARE v_old_custodian INT;
+    DECLARE v_old_unit INT;
+    DECLARE v_old_custodian_name VARCHAR(30);
+
+    DECLARE v_new_name VARCHAR(100);
+    DECLARE v_new_spec VARCHAR(100);
+    DECLARE v_new_pdate DATE;
+    DECLARE v_new_life INT;
+    DECLARE v_new_amount DECIMAL(12, 2);
+    DECLARE v_new_funding VARCHAR(50);
+    DECLARE v_new_loc VARCHAR(100);
+    DECLARE v_new_custodian INT;
+    DECLARE v_new_unit INT;
+    DECLARE v_new_custodian_name VARCHAR(30);
+
+    DECLARE v_other_before JSON;
+    DECLARE v_other_after JSON;
+    DECLARE v_has_change BOOLEAN DEFAULT FALSE;
+    DECLARE v_next_seq INT DEFAULT 0;
+
+    DECLARE EXIT HANDLER FOR SQLEXCEPTION, SQLSTATE &#x27;01000&#x27; BEGIN ROLLBACK; RESIGNAL; END;
+
+    CALL `sp_require_role`(p_actor_id, &#x27;財產保管人&#x27;);
+
+    IF p_patch_json IS NULL OR JSON_TYPE(p_patch_json) &lt;&gt; &#x27;OBJECT&#x27; THEN
+        SIGNAL SQLSTATE &#x27;45000&#x27; SET MESSAGE_TEXT = &#x27;[422] 修改資料必須為 JSON 物件&#x27;;
+    END IF;
+
+    SELECT COUNT(*) INTO v_invalid_keys
+      FROM JSON_TABLE(JSON_KEYS(p_patch_json), &#x27;$[*]&#x27; COLUMNS (`k` VARCHAR(64) PATH &#x27;$&#x27;)) AS jt
+     WHERE jt.`k` NOT IN (
+         &#x27;equipment_name&#x27;, &#x27;spec_model&#x27;, &#x27;purchase_date&#x27;, &#x27;useful_life_years&#x27;,
+         &#x27;purchase_amount&#x27;, &#x27;funding_source&#x27;, &#x27;location&#x27;, &#x27;custodian_id&#x27;, &#x27;unit_id&#x27;
+     );
+    IF v_invalid_keys &gt; 0 THEN
+        SIGNAL SQLSTATE &#x27;45000&#x27;
+            SET MESSAGE_TEXT = &#x27;[422] 包含不允許或未定義的修改欄位（不可直接修改 status）&#x27;;
+    END IF;
+
+    START TRANSACTION;
+
+    SELECT `equipment_name`, `spec_model`, `purchase_date`, `useful_life_years`,
+           `purchase_amount`, `funding_source`, `location`, `status`, `custodian_id`, `unit_id`
+      INTO v_old_name, v_old_spec, v_old_pdate, v_old_life,
+           v_old_amount, v_old_funding, v_old_loc, v_old_status, v_old_custodian, v_old_unit
+      FROM `EQUIPMENT`
+     WHERE `property_id` = p_property_id
+       FOR UPDATE;
+
+    IF v_old_custodian IS NULL THEN
+        SIGNAL SQLSTATE &#x27;45000&#x27; SET MESSAGE_TEXT = &#x27;[404] 查無此財產編號之設備&#x27;;
+    END IF;
+    IF v_old_custodian &lt;&gt; p_actor_id THEN
+        SIGNAL SQLSTATE &#x27;45000&#x27; SET MESSAGE_TEXT = &#x27;[403] 您無權存取或操作非本人保管之設備&#x27;;
+    END IF;
+    IF v_old_status = &#x27;報廢申請中&#x27; THEN
+        SIGNAL SQLSTATE &#x27;45000&#x27; SET MESSAGE_TEXT = &#x27;[409] 此設備目前為「報廢申請中」，禁止修改設備資料&#x27;;
+    END IF;
+
+    -- 預設沿用舊值
+    SET v_new_name = v_old_name;
+    SET v_new_spec = v_old_spec;
+    SET v_new_pdate = v_old_pdate;
+    SET v_new_life = v_old_life;
+    SET v_new_amount = v_old_amount;
+    SET v_new_funding = v_old_funding;
+    SET v_new_loc = v_old_loc;
+    SET v_new_custodian = v_old_custodian;
+    SET v_new_unit = v_old_unit;
+
+    -- 逐欄解析與驗證
+    IF JSON_CONTAINS_PATH(p_patch_json, &#x27;one&#x27;, &#x27;$.equipment_name&#x27;) THEN
+        IF JSON_TYPE(JSON_EXTRACT(p_patch_json, &#x27;$.equipment_name&#x27;)) = &#x27;NULL&#x27; THEN
+            SIGNAL SQLSTATE &#x27;45000&#x27; SET MESSAGE_TEXT = &#x27;[422] 欄位 equipment_name 不可設為 null&#x27;;
+        END IF;
+        SET v_new_name = TRIM(JSON_UNQUOTE(JSON_EXTRACT(p_patch_json, &#x27;$.equipment_name&#x27;)));
+        IF v_new_name = &#x27;&#x27; THEN
+            SIGNAL SQLSTATE &#x27;45000&#x27; SET MESSAGE_TEXT = &#x27;[422] 設備名稱不可為空白&#x27;;
+        END IF;
+    END IF;
+
+    IF JSON_CONTAINS_PATH(p_patch_json, &#x27;one&#x27;, &#x27;$.spec_model&#x27;) THEN
+        IF JSON_TYPE(JSON_EXTRACT(p_patch_json, &#x27;$.spec_model&#x27;)) = &#x27;NULL&#x27; THEN
+            SET v_new_spec = NULL;
+        ELSE
+            SET v_new_spec = NULLIF(TRIM(JSON_UNQUOTE(JSON_EXTRACT(p_patch_json, &#x27;$.spec_model&#x27;))), &#x27;&#x27;);
+        END IF;
+    END IF;
+
+    IF JSON_CONTAINS_PATH(p_patch_json, &#x27;one&#x27;, &#x27;$.purchase_date&#x27;) THEN
+        IF JSON_TYPE(JSON_EXTRACT(p_patch_json, &#x27;$.purchase_date&#x27;)) = &#x27;NULL&#x27; THEN
+            SIGNAL SQLSTATE &#x27;45000&#x27; SET MESSAGE_TEXT = &#x27;[422] 欄位 purchase_date 不可設為 null&#x27;;
+        END IF;
+        SET v_new_pdate = CAST(JSON_UNQUOTE(JSON_EXTRACT(p_patch_json, &#x27;$.purchase_date&#x27;)) AS DATE);
+    END IF;
+
+    IF JSON_CONTAINS_PATH(p_patch_json, &#x27;one&#x27;, &#x27;$.useful_life_years&#x27;) THEN
+        IF JSON_TYPE(JSON_EXTRACT(p_patch_json, &#x27;$.useful_life_years&#x27;)) = &#x27;NULL&#x27; THEN
+            SIGNAL SQLSTATE &#x27;45000&#x27; SET MESSAGE_TEXT = &#x27;[422] 欄位 useful_life_years 不可設為 null&#x27;;
+        END IF;
+        SET v_new_life = CAST(JSON_UNQUOTE(JSON_EXTRACT(p_patch_json, &#x27;$.useful_life_years&#x27;)) AS SIGNED);
+        IF v_new_life &lt;= 0 THEN
+            SIGNAL SQLSTATE &#x27;45000&#x27; SET MESSAGE_TEXT = &#x27;[422] 使用年限須大於 0&#x27;;
+        END IF;
+    END IF;
+
+    IF JSON_CONTAINS_PATH(p_patch_json, &#x27;one&#x27;, &#x27;$.purchase_amount&#x27;) THEN
+        IF JSON_TYPE(JSON_EXTRACT(p_patch_json, &#x27;$.purchase_amount&#x27;)) = &#x27;NULL&#x27; THEN
+            SIGNAL SQLSTATE &#x27;45000&#x27; SET MESSAGE_TEXT = &#x27;[422] 欄位 purchase_amount 不可設為 null&#x27;;
+        END IF;
+        SET v_new_amount = CAST(JSON_UNQUOTE(JSON_EXTRACT(p_patch_json, &#x27;$.purchase_amount&#x27;)) AS DECIMAL(12, 2));
+        IF v_new_amount &lt; 0 THEN
+            SIGNAL SQLSTATE &#x27;45000&#x27; SET MESSAGE_TEXT = &#x27;[422] 購入金額須大於等於 0&#x27;;
+        END IF;
+    END IF;
+
+    IF JSON_CONTAINS_PATH(p_patch_json, &#x27;one&#x27;, &#x27;$.funding_source&#x27;) THEN
+        IF JSON_TYPE(JSON_EXTRACT(p_patch_json, &#x27;$.funding_source&#x27;)) = &#x27;NULL&#x27; THEN
+            SIGNAL SQLSTATE &#x27;45000&#x27; SET MESSAGE_TEXT = &#x27;[422] 欄位 funding_source 不可設為 null&#x27;;
+        END IF;
+        SET v_new_funding = TRIM(JSON_UNQUOTE(JSON_EXTRACT(p_patch_json, &#x27;$.funding_source&#x27;)));
+        IF v_new_funding = &#x27;&#x27; THEN
+            SIGNAL SQLSTATE &#x27;45000&#x27; SET MESSAGE_TEXT = &#x27;[422] 經費來源不可為空白&#x27;;
+        END IF;
+    END IF;
+
+    IF JSON_CONTAINS_PATH(p_patch_json, &#x27;one&#x27;, &#x27;$.location&#x27;) THEN
+        IF JSON_TYPE(JSON_EXTRACT(p_patch_json, &#x27;$.location&#x27;)) = &#x27;NULL&#x27; THEN
+            SIGNAL SQLSTATE &#x27;45000&#x27; SET MESSAGE_TEXT = &#x27;[422] 欄位 location 不可設為 null&#x27;;
+        END IF;
+        SET v_new_loc = TRIM(JSON_UNQUOTE(JSON_EXTRACT(p_patch_json, &#x27;$.location&#x27;)));
+        IF v_new_loc = &#x27;&#x27; THEN
+            SIGNAL SQLSTATE &#x27;45000&#x27; SET MESSAGE_TEXT = &#x27;[422] 存放位置不可為空白&#x27;;
+        END IF;
+    END IF;
+
+    IF JSON_CONTAINS_PATH(p_patch_json, &#x27;one&#x27;, &#x27;$.unit_id&#x27;) THEN
+        IF JSON_TYPE(JSON_EXTRACT(p_patch_json, &#x27;$.unit_id&#x27;)) = &#x27;NULL&#x27; THEN
+            SIGNAL SQLSTATE &#x27;45000&#x27; SET MESSAGE_TEXT = &#x27;[422] 欄位 unit_id 不可設為 null&#x27;;
+        END IF;
+        SET v_new_unit = CAST(JSON_UNQUOTE(JSON_EXTRACT(p_patch_json, &#x27;$.unit_id&#x27;)) AS SIGNED);
+        IF v_new_unit &lt;&gt; v_old_unit AND NOT EXISTS (SELECT 1 FROM `UNIT` WHERE `unit_id` = v_new_unit) THEN
+            SIGNAL SQLSTATE &#x27;45000&#x27; SET MESSAGE_TEXT = &#x27;[422] 所屬單位編號不存在&#x27;;
+        END IF;
+    END IF;
+
+    IF JSON_CONTAINS_PATH(p_patch_json, &#x27;one&#x27;, &#x27;$.custodian_id&#x27;) THEN
+        IF JSON_TYPE(JSON_EXTRACT(p_patch_json, &#x27;$.custodian_id&#x27;)) = &#x27;NULL&#x27; THEN
+            SIGNAL SQLSTATE &#x27;45000&#x27; SET MESSAGE_TEXT = &#x27;[422] 欄位 custodian_id 不可設為 null&#x27;;
+        END IF;
+        SET v_new_custodian = CAST(JSON_UNQUOTE(JSON_EXTRACT(p_patch_json, &#x27;$.custodian_id&#x27;)) AS SIGNED);
+        IF v_new_custodian &lt;&gt; v_old_custodian THEN
+            SELECT u.`name` INTO v_new_custodian_name
+              FROM `CUSTODIAN` AS c
+              JOIN `USER_ACCOUNT` AS u ON c.`user_id` = u.`user_id`
+             WHERE c.`user_id` = v_new_custodian;
+            IF v_new_custodian_name IS NULL THEN
+                SIGNAL SQLSTATE &#x27;45000&#x27;
+                    SET MESSAGE_TEXT = &#x27;[422] 新保管人編號不存在或不具備財產保管人資格&#x27;;
+            END IF;
+        END IF;
+    END IF;
+
+    -- 整理「其他資料修正」JSON
+    SET v_other_before = JSON_OBJECT();
+    SET v_other_after = JSON_OBJECT();
+
+    IF NOT (v_new_name &lt;=&gt; v_old_name) THEN
+        SET v_has_change = TRUE;
+        SET v_other_before = JSON_SET(v_other_before, &#x27;$.equipment_name&#x27;, v_old_name);
+        SET v_other_after = JSON_SET(v_other_after, &#x27;$.equipment_name&#x27;, v_new_name);
+    END IF;
+    IF NOT (v_new_spec &lt;=&gt; v_old_spec) THEN
+        SET v_has_change = TRUE;
+        SET v_other_before = JSON_SET(v_other_before, &#x27;$.spec_model&#x27;, v_old_spec);
+        SET v_other_after = JSON_SET(v_other_after, &#x27;$.spec_model&#x27;, v_new_spec);
+    END IF;
+    IF NOT (v_new_pdate &lt;=&gt; v_old_pdate) THEN
+        SET v_has_change = TRUE;
+        SET v_other_before = JSON_SET(v_other_before, &#x27;$.purchase_date&#x27;, DATE_FORMAT(v_old_pdate, &#x27;%Y-%m-%d&#x27;));
+        SET v_other_after = JSON_SET(v_other_after, &#x27;$.purchase_date&#x27;, DATE_FORMAT(v_new_pdate, &#x27;%Y-%m-%d&#x27;));
+    END IF;
+    IF NOT (v_new_life &lt;=&gt; v_old_life) THEN
+        SET v_has_change = TRUE;
+        SET v_other_before = JSON_SET(v_other_before, &#x27;$.useful_life_years&#x27;, v_old_life);
+        SET v_other_after = JSON_SET(v_other_after, &#x27;$.useful_life_years&#x27;, v_new_life);
+    END IF;
+    IF NOT (v_new_amount &lt;=&gt; v_old_amount) THEN
+        SET v_has_change = TRUE;
+        SET v_other_before = JSON_SET(v_other_before, &#x27;$.purchase_amount&#x27;, CAST(v_old_amount AS CHAR));
+        SET v_other_after = JSON_SET(v_other_after, &#x27;$.purchase_amount&#x27;, CAST(v_new_amount AS CHAR));
+    END IF;
+    IF NOT (v_new_funding &lt;=&gt; v_old_funding) THEN
+        SET v_has_change = TRUE;
+        SET v_other_before = JSON_SET(v_other_before, &#x27;$.funding_source&#x27;, v_old_funding);
+        SET v_other_after = JSON_SET(v_other_after, &#x27;$.funding_source&#x27;, v_new_funding);
+    END IF;
+    IF NOT (v_new_unit &lt;=&gt; v_old_unit) THEN
+        SET v_has_change = TRUE;
+        SET v_other_before = JSON_SET(v_other_before, &#x27;$.unit_id&#x27;, v_old_unit);
+        SET v_other_after = JSON_SET(v_other_after, &#x27;$.unit_id&#x27;, v_new_unit);
+    END IF;
+
+    IF NOT (v_new_loc &lt;=&gt; v_old_loc) OR NOT (v_new_custodian &lt;=&gt; v_old_custodian) THEN
+        SET v_has_change = TRUE;
+    END IF;
+
+    IF v_has_change THEN
+        UPDATE `EQUIPMENT`
+           SET `equipment_name` = v_new_name,
+               `spec_model` = v_new_spec,
+               `purchase_date` = v_new_pdate,
+               `useful_life_years` = v_new_life,
+               `purchase_amount` = v_new_amount,
+               `funding_source` = v_new_funding,
+               `location` = v_new_loc,
+               `custodian_id` = v_new_custodian,
+               `unit_id` = v_new_unit
+         WHERE `property_id` = p_property_id;
+
+        SELECT COALESCE(MAX(`change_seq`), 0) INTO v_next_seq
+          FROM `EQUIPMENT_CHANGE_LOG`
+         WHERE `property_id` = p_property_id;
+
+        IF NOT (v_new_loc &lt;=&gt; v_old_loc) THEN
+            SET v_next_seq = v_next_seq + 1;
+            INSERT INTO `EQUIPMENT_CHANGE_LOG` (`property_id`, `change_seq`, `change_type`, `before_value`, `after_value`)
+            VALUES (p_property_id, v_next_seq, &#x27;存放位置變更&#x27;, v_old_loc, v_new_loc);
+        END IF;
+
+        IF NOT (v_new_custodian &lt;=&gt; v_old_custodian) THEN
+            SELECT `name` INTO v_old_custodian_name FROM `USER_ACCOUNT` WHERE `user_id` = v_old_custodian;
+            SET v_next_seq = v_next_seq + 1;
+            INSERT INTO `EQUIPMENT_CHANGE_LOG` (`property_id`, `change_seq`, `change_type`, `before_value`, `after_value`)
+            VALUES (
+                p_property_id,
+                v_next_seq,
+                &#x27;保管人變更&#x27;,
+                CONCAT(v_old_custodian, &#x27; (&#x27;, v_old_custodian_name, &#x27;)&#x27;),
+                CONCAT(v_new_custodian, &#x27; (&#x27;, v_new_custodian_name, &#x27;)&#x27;)
+            );
+        END IF;
+
+        IF JSON_LENGTH(v_other_before) &gt; 0 THEN
+            SET v_next_seq = v_next_seq + 1;
+            INSERT INTO `EQUIPMENT_CHANGE_LOG` (`property_id`, `change_seq`, `change_type`, `before_value`, `after_value`)
+            VALUES (
+                p_property_id,
+                v_next_seq,
+                &#x27;其他資料修正&#x27;,
+                CAST(v_other_before AS CHAR),
+                CAST(v_other_after AS CHAR)
+            );
+        END IF;
+    END IF;
+
+    COMMIT;
+
+    SELECT * FROM `v_equipment_detail` WHERE `property_id` = p_property_id;
+END</code></pre>
+    </section>
+
+    <nav class="prev-next">
+      <a href="sp_get_equipment_detail.html">&larr; sp_get_equipment_detail</a>
+      <a href="sp_get_equipment_change_logs.html">sp_get_equipment_change_logs &rarr;</a>
+    </nav>
+  </div>
+</body>
+</html>

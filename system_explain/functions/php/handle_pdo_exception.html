@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>handle_pdo_exception() - 系統技術說明書</title>
+  <link rel="stylesheet" href="../../assets/doc.css">
+</head>
+<body>
+  <div class="container">
+    <nav class="breadcrumbs" aria-label="麵包屑導覽">
+      <a href="../../index.html">首頁</a><span class="sep">/</span><a href="../../modules/common_php.html">PHP 共用函式庫</a><span class="sep">/</span><span>handle_pdo_exception()</span>
+    </nav>
+
+    <header class="header">
+      <h1>handle_pdo_exception()</h1>
+      <p>將 MySQL Stored Procedure / Trigger 拋出的 SQLSTATE 45000 與驅動錯誤精準轉譯為 RESTful HTTP 狀態碼。</p>
+      <div class="header-meta"><span><strong>所屬模組：</strong>PHP 共用函式庫</span><span><strong>來源檔案：</strong>src/response.php (L20-L52)</span><span><strong>層級：</strong>PHP 後端層</span></div>
+    </header>
+
+    <section class="section">
+      <h2>呼叫鏈與技術標籤</h2>
+      <div class="call-chain"><span>Stored Procedure / Trigger SIGNAL</span> <span class="arrow">→</span> <span>PDOException</span> <span class="arrow">→</span> <span>public/index.php catch</span> <span class="arrow">→</span> <span>handle_pdo_exception($e)</span> <span class="arrow">→</span> <span>json_error($msg, $code)</span></div>
+      <h3>相關關鍵技術</h3>
+      <div class="pills">
+  <a class="pill" href="../../tech.html#signal-45000">SQLSTATE 45000 錯誤碼</a>
+  <a class="pill" href="../../tech.html#triggers">MySQL 觸發器</a>
+  <a class="pill" href="../../tech.html#fk-actions">外鍵參考動作</a>
+</div>
+    </section>
+
+    <section class="section">
+      <h2>執行流程</h2>
+      <div class="flow-strip">
+  <div class="flow-step"><span class="step-num">Step 1</span><span class="step-title">擷取 SQLSTATE 與訊息</span><span class="step-desc">從 $e-&gt;errorInfo[0] 與 $e-&gt;errorInfo[2] 取得狀態碼與資料庫錯誤訊息。</span></div>
+  <div class="flow-step"><span class="step-num">Step 2</span><span class="step-title">解析 SQLSTATE 45000</span><span class="step-desc">若訊息帶有 [401]/[403]/[404]/[409]/[422] 前綴則直接使用該狀態碼；否則依關鍵字「權限不足」→403、「查無」→404、其餘→422。</span></div>
+  <div class="flow-step"><span class="step-num">Step 3</span><span class="step-title">攔截格式與型別錯誤</span><span class="step-desc">針對 SQLSTATE 22007/22003/22001/HY000 且驅動碼 1292/1366/1264/1406 回傳 422。</span></div>
+  <div class="flow-step"><span class="step-num">Step 4</span><span class="step-title">攔截唯一鍵衝突與兜底</span><span class="step-desc">驅動碼 1062（Duplicate entry）回傳 409；其餘未預期例外隱藏細節並回傳 500。</span></div>
+</div>
+    </section>
+
+    <section class="section">
+      <h2>輸入參數</h2>
+      <table>
+  <thead>
+    <tr>
+      <th>參數 / 來源</th>
+      <th>型別 / 格式</th>
+      <th>說明</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>$e</code></td>
+      <td><code>PDOException</code></td>
+      <td>由資料庫層拋出的例外物件。</td>
+    </tr>
+  </tbody>
+</table>
+    </section>
+
+    <section class="section">
+      <h2>輸出結果</h2>
+      <table>
+  <thead>
+    <tr>
+      <th>輸出項目</th>
+      <th>型別 / 狀態碼</th>
+      <th>說明</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>HTTP Error JSON</td>
+      <td><code>never</code></td>
+      <td>輸出 <code>{"detail": "..."}</code> 並以精準 HTTP 狀態碼結束請求。</td>
+    </tr>
+  </tbody>
+</table>
+    </section>
+
+    <section class="section">
+      <h2>錯誤處理與狀態碼</h2>
+      <table>
+  <thead>
+    <tr>
+      <th>錯誤 / 狀態碼</th>
+      <th>觸發條件</th>
+      <th>處理方式</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>401 / 403 / 404 / 409 / 422</code></td>
+      <td>SQLSTATE 45000 自訂業務規則</td>
+      <td>支援 <code>[NNN] 訊息</code> 格式與中文語意推斷。</td>
+    </tr>
+    <tr>
+      <td><code>422 Unprocessable Entity</code></td>
+      <td>MySQL 1292 / 1366 / 1264 / 1406</td>
+      <td>日期、數值或字串長度不合法。</td>
+    </tr>
+    <tr>
+      <td><code>409 Conflict</code></td>
+      <td>MySQL 1062</td>
+      <td>主鍵或唯一索引重複。</td>
+    </tr>
+    <tr>
+      <td><code>500 Internal Server Error</code></td>
+      <td>其他未預期資料庫錯誤</td>
+      <td>統一回應「伺服器內部錯誤」，避免洩漏內部 SQL 結構。</td>
+    </tr>
+  </tbody>
+</table>
+    </section>
+
+    <section class="section">
+      <h2>實際程式碼片段</h2>
+      <p>擷取自 <code>src/response.php (L20-L52)</code>：</p>
+      <pre class="code"><code>function handle_pdo_exception(PDOException $e): never
+{
+    $sqlState = $e-&gt;errorInfo[0] ?? $e-&gt;getCode();
+    $message = (string) ($e-&gt;errorInfo[2] ?? $e-&gt;getMessage());
+
+    if ($sqlState === &#x27;45000&#x27;) {
+        if (preg_match(&#x27;/^\[(\d{3})\]\s*(.+)$/us&#x27;, $message, $m)) {
+            json_error($m[2], (int) $m[1]);
+        }
+        if (str_contains($message, &#x27;權限不足&#x27;)) {
+            json_error($message, 403);
+        }
+        if (str_starts_with($message, &#x27;查無&#x27;)) {
+            json_error($message, 404);
+        }
+        json_error($message, 422);
+    }
+
+    // MySQL 資料格式 / 日期 / 數值轉換錯誤
+    if (in_array((string) $sqlState, [&#x27;22007&#x27;, &#x27;22003&#x27;, &#x27;22001&#x27;, &#x27;HY000&#x27;], true)) {
+        $driverCode = (int) ($e-&gt;errorInfo[1] ?? 0);
+        if (in_array($driverCode, [1292, 1366, 1264, 1406], true)) {
+            json_error(&#x27;欄位格式或數值無效：&#x27; . $message, 422);
+        }
+    }
+
+    // Duplicate entry
+    if ((int) ($e-&gt;errorInfo[1] ?? 0) === 1062) {
+        json_error(&#x27;資料重複：&#x27; . $message, 409);
+    }
+
+    json_error(&#x27;伺服器內部錯誤&#x27;, 500);
+}</code></pre>
+      <h3>設計重點</h3>
+      <p>此轉譯機制讓所有商業規則驗證可集中寫在 MySQL Stored Procedures 與 Triggers 中，同時維持前端所需的精準 HTTP 語意。</p>
+    </section>
+
+    <nav class="prev-next" aria-label="頁面導覽">  <a class="prev" href="./json_response.html"><span class="dir">← 上一篇</span><span class="title">json_response() 與 json_error()</span></a>  <a class="next" href="./formatters.html"><span class="dir">下一篇 →</span><span class="title">資料列格式化函式群（format_*_row）</span></a></nav>
+  </div>
+</body>
+</html>

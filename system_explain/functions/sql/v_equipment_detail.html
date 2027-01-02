@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>v_equipment_detail - SQL 單元文件</title>
+  <link rel="stylesheet" href="../../assets/doc.css">
+</head>
+<body>
+  <div class="container">
+    <nav class="breadcrumbs">
+      <a href="../../index.html">系統總覽</a> /
+      <a href="../../modules/equipment_subsystem.html">設備管理與維修子系統（Equipment &amp; Maintenance Subsystem）</a> /
+      <span>v_equipment_detail</span>
+    </nav>
+
+    <header class="header">
+      <h1>v_equipment_detail</h1>
+      <p><strong>類型：</strong>View ｜ <strong>來源檔案：</strong><code>equipment_subsystem.sql</code></p>
+      <p>提供設備完整詳情，並即時計算導出屬性：屆齡日期（expiry_date = purchase_date + useful_life_years 年）與是否已屆齡（is_expired）。</p>
+    </header>
+
+    <section class="section">
+      <h2>呼叫鏈（Call Chain）</h2>
+      <p>由 <code>sp_create_equipment</code>、<code>sp_get_equipment_list</code>、<code>sp_get_equipment_detail</code>、<code>sp_update_equipment</code> 及抽查／報廢子系統查詢使用。</p>
+    </section>
+
+    <section class="section">
+      <h2>執行流程</h2>
+      <div class="flow-strip"><div class="flow-step">JOIN EQUIPMENT、USER_ACCOUNT 與 UNIT</div><div class="flow-step">以 DATE_ADD 計算 expiry_date</div><div class="flow-step">比較 CURDATE() 計算 is_expired</div></div>
+    </section>
+
+    <section class="section">
+      <h2>輸入規格（Input）</h2>
+      <table><thead><tr><th>參數 / 來源</th><th>型別</th><th>說明</th></tr></thead><tbody><tr><td>底層資料表</td><td>Tables</td><td>即時關聯查詢</td></tr></tbody></table>
+    </section>
+
+    <section class="section">
+      <h2>輸出與副作用（Output）</h2>
+      <table><thead><tr><th>輸出項目 / 欄位</th><th>型別 / 結構</th><th>說明</th></tr></thead><tbody><tr><td>設備詳情欄位</td><td>Result Set</td><td>EQUIPMENT 全部欄位 + custodian_name, unit_name, expiry_date, is_expired</td></tr></tbody></table>
+    </section>
+
+    <section class="section">
+      <h2>錯誤與例外處理（Errors）</h2>
+      <p>無自訂 <code>SIGNAL 45000</code> 錯誤，僅受 MySQL 內建約束保護。</p>
+    </section>
+
+    
+
+    <section class="section">
+      <h2>相關技術標籤</h2>
+      <div class="pills"><a class="pill" href="../../tech.html#views">MySQL Views 檢視表</a><a class="pill" href="../../tech.html#date-add-leap">DATE_ADD 屆齡計算</a></div>
+    </section>
+
+    <section class="section">
+      <h2>實際 SQL 原始碼</h2>
+      <pre class="code"><code>CREATE OR REPLACE VIEW `v_equipment_detail` AS
+SELECT
+    e.`property_id`,
+    e.`equipment_name`,
+    e.`spec_model`,
+    e.`purchase_date`,
+    e.`useful_life_years`,
+    e.`purchase_amount`,
+    e.`funding_source`,
+    e.`location`,
+    e.`status`,
+    e.`custodian_id`,
+    u.`name` AS `custodian_name`,
+    e.`unit_id`,
+    un.`unit_name`,
+    DATE_ADD(e.`purchase_date`, INTERVAL e.`useful_life_years` YEAR) AS `expiry_date`,
+    (CURDATE() &gt;= DATE_ADD(e.`purchase_date`, INTERVAL e.`useful_life_years` YEAR)) AS `is_expired`
+FROM `EQUIPMENT` AS e
+JOIN `USER_ACCOUNT` AS u ON e.`custodian_id` = u.`user_id`
+JOIN `UNIT` AS un ON e.`unit_id` = un.`unit_id`;</code></pre>
+    </section>
+
+    <nav class="prev-next">
+      <a href="v_custodian_list.html">&larr; v_custodian_list</a>
+      <a href="trg_equipment_bu.html">trg_equipment_bu &rarr;</a>
+    </nav>
+  </div>
+</body>
+</html>

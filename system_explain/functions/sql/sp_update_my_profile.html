@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>sp_update_my_profile - SQL 單元文件</title>
+  <link rel="stylesheet" href="../../assets/doc.css">
+</head>
+<body>
+  <div class="container">
+    <nav class="breadcrumbs">
+      <a href="../../index.html">系統總覽</a> /
+      <a href="../../modules/user_subsystem.html">使用者與單位管理子系統（User &amp; Unit Subsystem）</a> /
+      <span>sp_update_my_profile</span>
+    </nav>
+
+    <header class="header">
+      <h1>sp_update_my_profile</h1>
+      <p><strong>類型：</strong>Stored Procedure ｜ <strong>來源檔案：</strong><code>user_subsystem.sql</code></p>
+      <p>使用者更新自己的聯絡電話與電子郵件，並回傳最新個人資料。</p>
+    </header>
+
+    <section class="section">
+      <h2>呼叫鏈（Call Chain）</h2>
+      <p>由 PHP 個人資料路由（<code>PATCH /api/me</code>）呼叫。</p>
+    </section>
+
+    <section class="section">
+      <h2>執行流程</h2>
+      <div class="flow-strip"><div class="flow-step">CALL sp_require_active_user</div><div class="flow-step">更新 phone 與 email（空白轉 NULL）</div><div class="flow-step">回傳 v_user_roles</div></div>
+    </section>
+
+    <section class="section">
+      <h2>輸入規格（Input）</h2>
+      <table><thead><tr><th>參數 / 來源</th><th>型別</th><th>說明</th></tr></thead><tbody><tr><td><code>p_actor_id</code> (IN)</td><td>INT</td><td>預存程序輸入參數</td></tr><tr><td><code>p_phone</code> (IN)</td><td>VARCHAR(20)</td><td>預存程序輸入參數</td></tr><tr><td><code>p_email</code> (IN)</td><td>VARCHAR(100)</td><td>預存程序輸入參數</td></tr></tbody></table>
+    </section>
+
+    <section class="section">
+      <h2>輸出與副作用（Output）</h2>
+      <table><thead><tr><th>輸出項目 / 欄位</th><th>型別 / 結構</th><th>說明</th></tr></thead><tbody><tr><td>更新後個人資料</td><td>1 筆 (v_user_roles)</td><td>最新使用者資料</td></tr></tbody></table>
+    </section>
+
+    <section class="section">
+      <h2>錯誤與例外處理（Errors）</h2>
+      <p>無自訂 <code>SIGNAL 45000</code> 錯誤，僅受 MySQL 內建約束保護。</p>
+    </section>
+
+    
+
+    <section class="section">
+      <h2>相關技術標籤</h2>
+      <p>無特定進階技術標籤。</p>
+    </section>
+
+    <section class="section">
+      <h2>實際 SQL 原始碼</h2>
+      <pre class="code"><code>CREATE PROCEDURE `sp_update_my_profile`(
+    IN p_actor_id INT,
+    IN p_phone VARCHAR(20),
+    IN p_email VARCHAR(100)
+)
+BEGIN
+    CALL `sp_require_active_user`(p_actor_id);
+    UPDATE `USER_ACCOUNT`
+       SET `phone` = NULLIF(TRIM(COALESCE(p_phone, &#x27;&#x27;)), &#x27;&#x27;),
+           `email` = NULLIF(TRIM(COALESCE(p_email, &#x27;&#x27;)), &#x27;&#x27;)
+     WHERE `user_id` = p_actor_id;
+    SELECT * FROM `v_user_roles` WHERE `user_id` = p_actor_id;
+END</code></pre>
+    </section>
+
+    <nav class="prev-next">
+      <a href="sp_admin_reset_password.html">&larr; sp_admin_reset_password</a>
+      <a href="sp_get_password_hash.html">sp_get_password_hash &rarr;</a>
+    </nav>
+  </div>
+</body>
+</html>

@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>設備抽查子系統 (inspection_subsystem) | sqlfinal</title>
+    <link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>設備抽查子系統 (inspection_subsystem)</h1>
+            <p>來源：inspection_subsystem.sql — 3 資料表、6 觸發器、3 檢視表、9 預存程序（另附共用 sp_require_role）</p>
+        </div>
+        <div class="breadcrumbs">
+            <a href="../index.html">首頁</a> / 模組 / 設備抽查子系統 (inspection_subsystem)
+        </div>
+
+        <div class="section">
+            <h2>模組概述</h2>
+            <p>負責管理設備定期抽查作業、受檢清單挑選、通知寄送、現場抽查登錄、弱個體缺失追蹤、保管人改善回報、管理員複查與最終結案。</p>
+            <div class="flow-strip"><div class="flow-step">建立抽查作業</div><div class="flow-step">挑選受檢設備</div><div class="flow-step">寄送抽查通知</div><div class="flow-step">登錄結果／缺失</div><div class="flow-step">改善回報與複查</div><div class="flow-step">結案與查詢</div></div>
+        </div>
+
+        <div class="section">
+            <h2>預存程序（Stored Procedures，共 9 個）</h2>
+            <table class="table">
+                <thead><tr><th>預存程序</th><th>功能說明</th></tr></thead>
+                <tbody><tr><td><a href="../functions/sql/sp_require_role.html"><code>sp_require_role</code></a></td><td>共用角色檢查（由核心模組維護）</td></tr><tr><td><a href="../functions/sql/sp_create_inspection_task.html"><code>sp_create_inspection_task</code></a></td><td>由設備管理人員建立新的抽查作業，並透過 OUT 參數回傳新建的 task_id。</td></tr><tr><td><a href="../functions/sql/sp_add_audit_targets.html"><code>sp_add_audit_targets</code></a></td><td>由設備管理人員傳入 JSON 陣列（財產編號清單），使用 JSON_TABLE 批次建立受抽查的 AUDIT_RECORD。</td></tr><tr><td><a href="../functions/sql/sp_send_audit_notices.html"><code>sp_send_audit_notices</code></a></td><td>在交易中鎖定尚未通知的查核紀錄，回傳保管人寄件清單並將 notify_date 更新為今日。</td></tr><tr><td><a href="../functions/sql/sp_record_audit_result.html"><code>sp_record_audit_result</code></a></td><td>在交易中登錄抽查結果；若 p_defects 為空陣列或 NULL 則直接結案，否則透過 JSON_TABLE 批次寫入缺失項目。</td></tr><tr><td><a href="../functions/sql/sp_add_defect.html"><code>sp_add_defect</code></a></td><td>由設備管理人員針對尚未結案的查核紀錄補登單筆缺失項目。</td></tr><tr><td><a href="../functions/sql/sp_report_improvement.html"><code>sp_report_improvement</code></a></td><td>由設備保管人填報缺失改善說明，將狀態由「待改善」或「退回重改」推進至「已回報待複查」。</td></tr><tr><td><a href="../functions/sql/sp_recheck_defect.html"><code>sp_recheck_defect</code></a></td><td>由設備管理人員複查已回報的缺失項目，決定「改善完成」或「退回重改」（退回時必填複查意見）。</td></tr><tr><td><a href="../functions/sql/sp_close_audit.html"><code>sp_close_audit</code></a></td><td>由設備管理人員將所有缺失皆已改善完成的查核紀錄結案（由 trg_audit_bu 驗證無未完成缺失）。</td></tr><tr><td><a href="../functions/sql/sp_get_audit_results.html"><code>sp_get_audit_results</code></a></td><td>依操作者身分回傳兩個結果集（Multi-Rowset）：查核紀錄詳情與缺失追蹤清單；設備管理人員可看全部，其餘僅看本人保管設備。</td></tr></tbody>
+            </table>
+        </div><div class="section">
+            <h2>檢視表（Views，共 3 個）</h2>
+            <table class="table">
+                <thead><tr><th>檢視表</th><th>功能說明</th></tr></thead>
+                <tbody><tr><td><a href="../functions/sql/v_audit_record_detail.html"><code>v_audit_record_detail</code></a></td><td>彙整查核紀錄、抽查作業、設備、保管人、抽查人員與缺失統計，並動態計算導出屬性「抽查結果（無缺失／有缺失）」。</td></tr><tr><td><a href="../functions/sql/v_defect_tracking.html"><code>v_defect_tracking</code></a></td><td>結合缺失項目、查核紀錄、設備與保管人資訊，並即時計算逾期天數（overdue_days）。</td></tr><tr><td><a href="../functions/sql/v_inspection_progress.html"><code>v_inspection_progress</code></a></td><td>統計各次抽查作業的受檢總數、已通知數、已抽查數、缺失改善中數與已結案數。</td></tr></tbody>
+            </table>
+        </div><div class="section">
+            <h2>觸發器（Triggers，共 6 個）</h2>
+            <table class="table">
+                <thead><tr><th>觸發器</th><th>觸發時機與資料表</th><th>功能說明</th></tr></thead>
+                <tbody><tr><td><a href="../functions/sql/trg_audit_bi.html"><code>trg_audit_bi</code></a></td><td><code>BEFORE INSERT</code> on <code>AUDIT_RECORD</code></td><td>在新增 AUDIT_RECORD 前驗證初始狀態必須為「已通知」且尚未填寫抽查日期。</td></tr><tr><td><a href="../functions/sql/trg_audit_bu.html"><code>trg_audit_bu</code></a></td><td><code>BEFORE UPDATE</code> on <code>AUDIT_RECORD</code></td><td>在更新 AUDIT_RECORD 前驗證狀態單向推進（已通知→已抽查→缺失改善中→已結案）、缺失筆數一致性與抽查日期區間。</td></tr><tr><td><a href="../functions/sql/trg_defect_bi.html"><code>trg_defect_bi</code></a></td><td><code>BEFORE INSERT</code> on <code>DEFECT_ITEM</code></td><td>在新增 DEFECT_ITEM 前鎖定父查核紀錄、驗證查核狀態與期限，並於 defect_seq &lt;= 0 時自動遞增弱個體序號。</td></tr><tr><td><a href="../functions/sql/trg_defect_ai.html"><code>trg_defect_ai</code></a></td><td><code>AFTER INSERT</code> on <code>DEFECT_ITEM</code></td><td>在新增 DEFECT_ITEM 後，自動將對應的 AUDIT_RECORD 狀態從「已抽查」推進為「缺失改善中」。</td></tr><tr><td><a href="../functions/sql/trg_defect_bu.html"><code>trg_defect_bu</code></a></td><td><code>BEFORE UPDATE</code> on <code>DEFECT_ITEM</code></td><td>在更新 DEFECT_ITEM 前禁止修改已改善完成項目、強制改善與複查狀態轉移，並驗證填報者必須為設備保管人。</td></tr><tr><td><a href="../functions/sql/trg_defect_bd.html"><code>trg_defect_bd</code></a></td><td><code>BEFORE DELETE</code> on <code>DEFECT_ITEM</code></td><td>在刪除 DEFECT_ITEM 前檢查所屬查核紀錄是否已結案，已結案則禁止刪除缺失項目。</td></tr></tbody>
+            </table>
+        </div>
+
+        <div class="section">
+            <h2>相關技術標籤</h2>
+            <div class="pills"><a class="pill" href="../tech.html#sql-transaction">SQL Transaction</a><a class="pill" href="../tech.html#for-update">FOR UPDATE 列鎖定</a><a class="pill" href="../tech.html#signal-45000">SIGNAL SQLSTATE 45000</a><a class="pill" href="../tech.html#json-table">JSON_TABLE 解析</a><a class="pill" href="../tech.html#triggers">MySQL Triggers</a><a class="pill" href="../tech.html#views">MySQL Views</a><a class="pill" href="../tech.html#weak-entity">弱個體 (Weak Entity)</a><a class="pill" href="../tech.html#out-params">OUT 輸出參數</a><a class="pill" href="../tech.html#multi-rowset">Multi-Rowset 多結果集</a><a class="pill" href="../tech.html#only-full-group-by">ONLY_FULL_GROUP_BY</a><a class="pill" href="../tech.html#utf8mb4-collation">utf8mb4 編碼與排序</a></div>
+        </div>
+
+        <div class="prev-next">
+            <a href="../index.html">&larr; 返回首頁</a>
+            <a href="../tech.html">技術參考手冊 &rarr;</a>
+        </div>
+    </div>
+</body>
+</html>

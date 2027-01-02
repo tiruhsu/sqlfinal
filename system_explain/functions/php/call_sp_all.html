@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>call_sp_all() - 系統技術說明書</title>
+  <link rel="stylesheet" href="../../assets/doc.css">
+</head>
+<body>
+  <div class="container">
+    <nav class="breadcrumbs" aria-label="麵包屑導覽">
+      <a href="../../index.html">首頁</a><span class="sep">/</span><a href="../../modules/common_php.html">PHP 共用函式庫</a><span class="sep">/</span><span>call_sp_all()</span>
+    </nav>
+
+    <header class="header">
+      <h1>call_sp_all()</h1>
+      <p>執行會回傳多個結果集的 Stored Procedure，依序收集每個非空結果集。</p>
+      <div class="header-meta"><span><strong>所屬模組：</strong>PHP 共用函式庫</span><span><strong>來源檔案：</strong>src/db.php (L55-L67)</span><span><strong>層級：</strong>PHP 後端層</span></div>
+    </header>
+
+    <section class="section">
+      <h2>呼叫鏈與技術標籤</h2>
+      <div class="call-chain"><span>GET /api/inspection/results</span> <span class="arrow">→</span> <span>call_sp_all($pdo, &#x27;CALL sp_get_audit_results(?)&#x27;, [$uid])</span> <span class="arrow">→</span> <span>do...while(nextRowset())</span> <span class="arrow">→</span> <span>closeCursor()</span></div>
+      <h3>相關關鍵技術</h3>
+      <div class="pills">
+  <a class="pill" href="../../tech.html#pdo-prepared">PDO 預處理語句</a>
+  <a class="pill" href="../../tech.html#multi-rowset">多結果集處理</a>
+</div>
+    </section>
+
+    <section class="section">
+      <h2>執行流程</h2>
+      <div class="flow-strip">
+  <div class="flow-step"><span class="step-num">Step 1</span><span class="step-title">預處理與執行</span><span class="step-desc">呼叫 $pdo-&gt;prepare($sql) 並帶入 $params 執行。</span></div>
+  <div class="flow-step"><span class="step-num">Step 2</span><span class="step-title">迴圈讀取結果集</span><span class="step-desc">以 do-while 搭配 $stmt-&gt;nextRowset() 逐一走訪每個結果集。</span></div>
+  <div class="flow-step"><span class="step-num">Step 3</span><span class="step-title">過濾有效結果集</span><span class="step-desc">僅在 columnCount() &gt; 0 時將 fetchAll() 結果推入 $sets。</span></div>
+  <div class="flow-step"><span class="step-num">Step 4</span><span class="step-title">關閉游標回傳</span><span class="step-desc">呼叫 closeCursor() 後回傳三維陣列 $sets。</span></div>
+</div>
+    </section>
+
+    <section class="section">
+      <h2>輸入參數</h2>
+      <table>
+  <thead>
+    <tr>
+      <th>參數 / 來源</th>
+      <th>型別 / 格式</th>
+      <th>說明</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>$pdo</code></td>
+      <td><code>PDO</code></td>
+      <td>資料庫 PDO 連線。</td>
+    </tr>
+    <tr>
+      <td><code>$sql</code></td>
+      <td><code>string</code></td>
+      <td>多結果集 Stored Procedure 呼叫語法。</td>
+    </tr>
+    <tr>
+      <td><code>$params</code></td>
+      <td><code>array&lt;int, mixed&gt;</code></td>
+      <td>位置參數陣列。</td>
+    </tr>
+  </tbody>
+</table>
+    </section>
+
+    <section class="section">
+      <h2>輸出結果</h2>
+      <table>
+  <thead>
+    <tr>
+      <th>輸出項目</th>
+      <th>型別 / 狀態碼</th>
+      <th>說明</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>回傳值</td>
+      <td><code>array&lt;int, array&lt;int, array&lt;string, mixed&gt;&gt;&gt;</code></td>
+      <td>以結果集順序索引的陣列，例如 <code>$sets[0]</code> 為抽查紀錄、<code>$sets[1]</code> 為缺失清單。</td>
+    </tr>
+  </tbody>
+</table>
+    </section>
+
+    <section class="section">
+      <h2>錯誤處理與狀態碼</h2>
+      <table>
+  <thead>
+    <tr>
+      <th>錯誤 / 狀態碼</th>
+      <th>觸發條件</th>
+      <th>處理方式</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>PDOException</code></td>
+      <td>SQLSTATE 45000 / 資料庫錯誤</td>
+      <td>向上拋出交由 <code>handle_pdo_exception()</code> 統一回應。</td>
+    </tr>
+  </tbody>
+</table>
+    </section>
+
+    <section class="section">
+      <h2>實際程式碼片段</h2>
+      <p>擷取自 <code>src/db.php (L55-L67)</code>：</p>
+      <pre class="code"><code>function call_sp_all(PDO $pdo, string $sql, array $params = []): array
+{
+    $stmt = $pdo-&gt;prepare($sql);
+    $stmt-&gt;execute($params);
+    $sets = [];
+    do {
+        if ($stmt-&gt;columnCount() &gt; 0) {
+            $sets[] = $stmt-&gt;fetchAll();
+        }
+    } while ($stmt-&gt;nextRowset());
+    $stmt-&gt;closeCursor();
+    return $sets;
+}</code></pre>
+      <h3>設計重點</h3>
+      <p>主要用於 <code>sp_get_audit_results</code>，單次資料庫往返即可同時取回抽查主表與缺失明細兩個結果集，減少網路延遲並確保資料快照一致。</p>
+    </section>
+
+    <nav class="prev-next" aria-label="頁面導覽">  <a class="prev" href="./call_sp.html"><span class="dir">← 上一篇</span><span class="title">call_sp()</span></a>  <a class="next" href="./call_sp_out.html"><span class="dir">下一篇 →</span><span class="title">call_sp_out()</span></a></nav>
+  </div>
+</body>
+</html>

@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>sp_admin_update_unit - SQL 單元文件</title>
+  <link rel="stylesheet" href="../../assets/doc.css">
+</head>
+<body>
+  <div class="container">
+    <nav class="breadcrumbs">
+      <a href="../../index.html">系統總覽</a> /
+      <a href="../../modules/user_subsystem.html">使用者與單位管理子系統（User &amp; Unit Subsystem）</a> /
+      <span>sp_admin_update_unit</span>
+    </nav>
+
+    <header class="header">
+      <h1>sp_admin_update_unit</h1>
+      <p><strong>類型：</strong>Stored Procedure ｜ <strong>來源檔案：</strong><code>user_subsystem.sql</code></p>
+      <p>管理員修改既有單位的名稱與類別。</p>
+    </header>
+
+    <section class="section">
+      <h2>呼叫鏈（Call Chain）</h2>
+      <p>由 PHP 單位管理路由（<code>PATCH /api/admin/units/{id}</code>）呼叫。</p>
+    </section>
+
+    <section class="section">
+      <h2>執行流程</h2>
+      <div class="flow-strip"><div class="flow-step">CALL sp_require_manager</div><div class="flow-step">確認 unit_id 存在</div><div class="flow-step">驗證名稱與類別合法</div><div class="flow-step">UPDATE UNIT 並回傳更新結果</div></div>
+    </section>
+
+    <section class="section">
+      <h2>輸入規格（Input）</h2>
+      <table><thead><tr><th>參數 / 來源</th><th>型別</th><th>說明</th></tr></thead><tbody><tr><td><code>p_actor_id</code> (IN)</td><td>INT</td><td>預存程序輸入參數</td></tr><tr><td><code>p_unit_id</code> (IN)</td><td>INT</td><td>預存程序輸入參數</td></tr><tr><td><code>p_name</code> (IN)</td><td>VARCHAR(50)</td><td>預存程序輸入參數</td></tr><tr><td><code>p_type</code> (IN)</td><td>VARCHAR(20)</td><td>預存程序輸入參數</td></tr></tbody></table>
+    </section>
+
+    <section class="section">
+      <h2>輸出與副作用（Output）</h2>
+      <table><thead><tr><th>輸出項目 / 欄位</th><th>型別 / 結構</th><th>說明</th></tr></thead><tbody><tr><td>更新後單位資料</td><td>1 筆</td><td>unit_id, unit_name, unit_type</td></tr></tbody></table>
+    </section>
+
+    <section class="section">
+      <h2>錯誤與例外處理（Errors）</h2>
+      <table><thead><tr><th>狀態碼 / 錯誤類型</th><th>觸發條件與訊息</th></tr></thead><tbody><tr><td>HTTP 404 / SQLSTATE 45000</td><td>查無此單位</td></tr><tr><td>HTTP 422 / SQLSTATE 45000</td><td>單位名稱不可為空白</td></tr><tr><td>HTTP 422 / SQLSTATE 45000</td><td>單位類別須為行政單位、教學單位或研究單位</td></tr></tbody></table>
+    </section>
+
+    
+
+    <section class="section">
+      <h2>相關技術標籤</h2>
+      <div class="pills"><a class="pill" href="../../tech.html#signal-45000">SIGNAL SQLSTATE &#x27;45000&#x27;</a></div>
+    </section>
+
+    <section class="section">
+      <h2>實際 SQL 原始碼</h2>
+      <pre class="code"><code>CREATE PROCEDURE `sp_admin_update_unit`(
+    IN p_actor_id INT,
+    IN p_unit_id INT,
+    IN p_name VARCHAR(50),
+    IN p_type VARCHAR(20)
+)
+BEGIN
+    DECLARE v_name VARCHAR(50);
+    CALL `sp_require_manager`(p_actor_id);
+    IF NOT EXISTS (SELECT 1 FROM `UNIT` WHERE `unit_id` = p_unit_id) THEN
+        SIGNAL SQLSTATE &#x27;45000&#x27; SET MESSAGE_TEXT = &#x27;[404] 查無此單位&#x27;;
+    END IF;
+    SET v_name = TRIM(COALESCE(p_name, &#x27;&#x27;));
+    IF v_name = &#x27;&#x27; THEN
+        SIGNAL SQLSTATE &#x27;45000&#x27; SET MESSAGE_TEXT = &#x27;[422] 單位名稱不可為空白&#x27;;
+    END IF;
+    IF p_type NOT IN (&#x27;行政單位&#x27;, &#x27;教學單位&#x27;, &#x27;研究單位&#x27;) THEN
+        SIGNAL SQLSTATE &#x27;45000&#x27; SET MESSAGE_TEXT = &#x27;[422] 單位類別須為行政單位、教學單位或研究單位&#x27;;
+    END IF;
+    UPDATE `UNIT` SET `unit_name` = v_name, `unit_type` = p_type WHERE `unit_id` = p_unit_id;
+    SELECT `unit_id`, `unit_name`, `unit_type` FROM `UNIT` WHERE `unit_id` = p_unit_id;
+END</code></pre>
+    </section>
+
+    <nav class="prev-next">
+      <a href="sp_admin_create_unit.html">&larr; sp_admin_create_unit</a>
+      <a href="../../modules/user_subsystem.html">返回 使用者與單位管理子系統（User &amp; Unit Subsystem） &rarr;</a>
+    </nav>
+  </div>
+</body>
+</html>

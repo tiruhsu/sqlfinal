@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>sp_resolve_auth_token - SQL 單元文件</title>
+  <link rel="stylesheet" href="../../assets/doc.css">
+</head>
+<body>
+  <div class="container">
+    <nav class="breadcrumbs">
+      <a href="../../index.html">系統總覽</a> /
+      <a href="../../modules/user_subsystem.html">使用者與單位管理子系統（User &amp; Unit Subsystem）</a> /
+      <span>sp_resolve_auth_token</span>
+    </nav>
+
+    <header class="header">
+      <h1>sp_resolve_auth_token</h1>
+      <p><strong>類型：</strong>Stored Procedure ｜ <strong>來源檔案：</strong><code>user_subsystem.sql</code></p>
+      <p>依 SHA-256 Token 雜湊驗證憑證未過期且帳號啟用中，並回傳使用者完整角色資訊。</p>
+    </header>
+
+    <section class="section">
+      <h2>呼叫鏈（Call Chain）</h2>
+      <p>由 PHP 認證層（<code>require_authenticated_user</code>）於每次 API 請求時呼叫。</p>
+    </section>
+
+    <section class="section">
+      <h2>執行流程</h2>
+      <div class="flow-strip"><div class="flow-step">JOIN AUTH_TOKEN 與 USER_ACCOUNT 檢查未過期與 is_active=1</div><div class="flow-step">找不到則 SIGNAL 45000 [401]</div><div class="flow-step">查詢並回傳 v_user_roles</div></div>
+    </section>
+
+    <section class="section">
+      <h2>輸入規格（Input）</h2>
+      <table><thead><tr><th>參數 / 來源</th><th>型別</th><th>說明</th></tr></thead><tbody><tr><td><code>p_token_hash</code> (IN)</td><td>CHAR(64)</td><td>預存程序輸入參數</td></tr></tbody></table>
+    </section>
+
+    <section class="section">
+      <h2>輸出與副作用（Output）</h2>
+      <table><thead><tr><th>輸出項目 / 欄位</th><th>型別 / 結構</th><th>說明</th></tr></thead><tbody><tr><td>使用者角色資料</td><td>1 筆 (v_user_roles)</td><td>完整使用者基本資料與三角色旗標</td></tr></tbody></table>
+    </section>
+
+    <section class="section">
+      <h2>錯誤與例外處理（Errors）</h2>
+      <table><thead><tr><th>狀態碼 / 錯誤類型</th><th>觸發條件與訊息</th></tr></thead><tbody><tr><td>HTTP 401 / SQLSTATE 45000</td><td>登入已逾時或無效，請重新登入</td></tr></tbody></table>
+    </section>
+
+    
+
+    <section class="section">
+      <h2>相關技術標籤</h2>
+      <div class="pills"><a class="pill" href="../../tech.html#signal-45000">SIGNAL SQLSTATE &#x27;45000&#x27;</a><a class="pill" href="../../tech.html#sha256-token">SHA-256 Token 雜湊</a></div>
+    </section>
+
+    <section class="section">
+      <h2>實際 SQL 原始碼</h2>
+      <pre class="code"><code>CREATE PROCEDURE `sp_resolve_auth_token`(IN p_token_hash CHAR(64))
+BEGIN
+    DECLARE v_uid INT;
+    SELECT t.`user_id` INTO v_uid
+      FROM `AUTH_TOKEN` AS t
+      JOIN `USER_ACCOUNT` AS u ON u.`user_id` = t.`user_id`
+     WHERE t.`token_hash` = p_token_hash
+       AND t.`expires_at` &gt; NOW()
+       AND u.`is_active` = 1;
+    IF v_uid IS NULL THEN
+        SIGNAL SQLSTATE &#x27;45000&#x27; SET MESSAGE_TEXT = &#x27;[401] 登入已逾時或無效，請重新登入&#x27;;
+    END IF;
+    SELECT * FROM `v_user_roles` WHERE `user_id` = v_uid;
+END</code></pre>
+    </section>
+
+    <nav class="prev-next">
+      <a href="sp_create_auth_token.html">&larr; sp_create_auth_token</a>
+      <a href="sp_revoke_auth_token.html">sp_revoke_auth_token &rarr;</a>
+    </nav>
+  </div>
+</body>
+</html>

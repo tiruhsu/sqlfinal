@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>資料列格式化函式群（format_*_row） - 系統技術說明書</title>
+  <link rel="stylesheet" href="../../assets/doc.css">
+</head>
+<body>
+  <div class="container">
+    <nav class="breadcrumbs" aria-label="麵包屑導覽">
+      <a href="../../index.html">首頁</a><span class="sep">/</span><a href="../../modules/common_php.html">PHP 共用函式庫</a><span class="sep">/</span><span>資料列格式化函式群（format_*_row）</span>
+    </nav>
+
+    <header class="header">
+      <h1>資料列格式化函式群（format_*_row）</h1>
+      <p>共 12 個型別正規化函式，將 MySQL 回傳的資料列轉為嚴格型別的 JSON 物件。</p>
+      <div class="header-meta"><span><strong>所屬模組：</strong>PHP 共用函式庫</span><span><strong>來源檔案：</strong>src/response.php (L55-L256)</span><span><strong>層級：</strong>PHP 後端層</span></div>
+    </header>
+
+    <section class="section">
+      <h2>呼叫鏈與技術標籤</h2>
+      <div class="call-chain"><span>call_sp() / call_sp_all()</span> <span class="arrow">→</span> <span>array_map(&#x27;format_*_row&#x27;, $rows)</span> <span class="arrow">→</span> <span>json_response()</span></div>
+      <h3>相關關鍵技術</h3>
+      <div class="pills">
+  <a class="pill" href="../../tech.html#utf8mb4-collation">utf8mb4 編碼與排序</a>
+  <a class="pill" href="../../tech.html#views">資料庫視圖</a>
+  <a class="pill" href="../../tech.html#date-add-leap">DATE_ADD 閏年計算</a>
+</div>
+    </section>
+
+    <section class="section">
+      <h2>執行流程</h2>
+      <div class="flow-strip">
+  <div class="flow-step"><span class="step-num">Step 1</span><span class="step-title">強制純量型別</span><span class="step-desc">將整數欄位轉為 (int)、旗標欄位轉為 (bool)、可空欄位保留 null。</span></div>
+  <div class="flow-step"><span class="step-num">Step 2</span><span class="step-title">金額精度格式化</span><span class="step-desc">format_equipment_row() 將 purchase_amount 固定格式化為小數點後兩位字串。</span></div>
+  <div class="flow-step"><span class="step-num">Step 3</span><span class="step-title">統一 API 欄位契約</span><span class="step-desc">明確列出輸出鍵值，避免資料庫內部欄位（如 password_hash）意外外洩。</span></div>
+</div>
+    </section>
+
+    <section class="section">
+      <h2>輸入參數</h2>
+      <table>
+  <thead>
+    <tr>
+      <th>參數 / 來源</th>
+      <th>型別 / 格式</th>
+      <th>說明</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>$row</code></td>
+      <td><code>array&lt;string, mixed&gt;</code></td>
+      <td>由 PDO <code>FETCH_ASSOC</code> 取得的單筆資料列。</td>
+    </tr>
+  </tbody>
+</table>
+    </section>
+
+    <section class="section">
+      <h2>輸出結果</h2>
+      <table>
+  <thead>
+    <tr>
+      <th>輸出項目</th>
+      <th>型別 / 狀態碼</th>
+      <th>說明</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>format_user_row</code></td>
+      <td>使用者物件</td>
+      <td>15 欄，含 <code>is_active</code>、<code>is_custodian</code>、<code>is_manager</code>、<code>is_handler</code> 等布林旗標。</td>
+    </tr>
+    <tr>
+      <td><code>format_unit_row</code></td>
+      <td>單位物件</td>
+      <td><code>unit_id</code>、<code>unit_name</code>、<code>unit_type</code>。</td>
+    </tr>
+    <tr>
+      <td><code>format_custodian_row</code></td>
+      <td>保管人選項</td>
+      <td><code>user_id</code>、<code>name</code>、<code>person_type</code>、<code>unit_id</code>、<code>unit_name</code>。</td>
+    </tr>
+    <tr>
+      <td><code>format_equipment_row</code></td>
+      <td>設備明細</td>
+      <td>15 欄，含 <code>purchase_amount</code>（2 位小數）、<code>expiry_date</code>、<code>is_expired</code>。</td>
+    </tr>
+    <tr>
+      <td><code>format_changelog_row</code></td>
+      <td>異動紀錄</td>
+      <td><code>property_id</code>、<code>change_seq</code>、<code>change_date</code>、<code>change_type</code>、前後值。</td>
+    </tr>
+    <tr>
+      <td><code>format_maintenance_row</code></td>
+      <td>維修紀錄</td>
+      <td><code>repair_id</code>、<code>property_id</code>、報修與完工日期、狀態。</td>
+    </tr>
+    <tr>
+      <td><code>format_announcement_row</code></td>
+      <td>公告物件</td>
+      <td>10 欄，含 <code>is_effective</code> 布林值與發布人資訊。</td>
+    </tr>
+    <tr>
+      <td><code>format_scrap_row</code></td>
+      <td>報廢申請</td>
+      <td>15 欄，含快照財產編號/名稱、審核與進度 <code>progress</code>。</td>
+    </tr>
+    <tr>
+      <td><code>format_audit_row</code></td>
+      <td>抽查紀錄</td>
+      <td>16 欄，含 <code>defect_count</code>、<code>unfinished_defect_count</code>、<code>audit_result</code>。</td>
+    </tr>
+    <tr>
+      <td><code>format_defect_row</code></td>
+      <td>抽查缺失</td>
+      <td>16 欄，含 <code>overdue_days</code>（逾期天數）與複查紀錄。</td>
+    </tr>
+    <tr>
+      <td><code>format_task_progress_row</code></td>
+      <td>抽查任務進度</td>
+      <td>9 欄，彙總各狀態筆數（total / notified / audited / improving / closed）。</td>
+    </tr>
+    <tr>
+      <td><code>format_dashboard_stats</code></td>
+      <td>儀表板統計</td>
+      <td>動態將所有非 null 統計鍵值轉為 <code>(int)</code>。</td>
+    </tr>
+  </tbody>
+</table>
+    </section>
+
+    <section class="section">
+      <h2>錯誤處理與狀態碼</h2>
+      <table>
+  <thead>
+    <tr>
+      <th>錯誤 / 狀態碼</th>
+      <th>觸發條件</th>
+      <th>處理方式</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>無例外設計</td>
+      <td>—</td>
+      <td>假設輸入資料列來自對應 Stored Procedure 與 View，鍵名與資料庫契約嚴格對齊。</td>
+    </tr>
+  </tbody>
+</table>
+    </section>
+
+    <section class="section">
+      <h2>實際程式碼片段</h2>
+      <p>擷取自 <code>src/response.php (L55-L256)</code>：</p>
+      <pre class="code"><code>function format_user_row(array $row): array
+{
+    return [
+        &#x27;user_id&#x27; =&gt; (int) $row[&#x27;user_id&#x27;],
+        &#x27;name&#x27; =&gt; (string) $row[&#x27;name&#x27;],
+        &#x27;job_title&#x27; =&gt; $row[&#x27;job_title&#x27;] !== null ? (string) $row[&#x27;job_title&#x27;] : null,
+        &#x27;phone&#x27; =&gt; $row[&#x27;phone&#x27;] !== null ? (string) $row[&#x27;phone&#x27;] : null,
+        &#x27;email&#x27; =&gt; $row[&#x27;email&#x27;] !== null ? (string) $row[&#x27;email&#x27;] : null,
+        &#x27;account&#x27; =&gt; (string) $row[&#x27;account&#x27;],
+        &#x27;unit_id&#x27; =&gt; (int) $row[&#x27;unit_id&#x27;],
+        &#x27;unit_name&#x27; =&gt; (string) $row[&#x27;unit_name&#x27;],
+        &#x27;is_active&#x27; =&gt; (bool) $row[&#x27;is_active&#x27;],
+        &#x27;is_custodian&#x27; =&gt; (bool) $row[&#x27;is_custodian&#x27;],
+        &#x27;person_type&#x27; =&gt; $row[&#x27;person_type&#x27;] !== null ? (string) $row[&#x27;person_type&#x27;] : null,
+        &#x27;is_manager&#x27; =&gt; (bool) $row[&#x27;is_manager&#x27;],
+        &#x27;manager_office_ext&#x27; =&gt; $row[&#x27;manager_office_ext&#x27;] !== null ? (string) $row[&#x27;manager_office_ext&#x27;] : null,
+        &#x27;is_handler&#x27; =&gt; (bool) $row[&#x27;is_handler&#x27;],
+        &#x27;handler_office_ext&#x27; =&gt; $row[&#x27;handler_office_ext&#x27;] !== null ? (string) $row[&#x27;handler_office_ext&#x27;] : null,
+    ];
+}
+
+/** @param array&lt;string, mixed&gt; $row @return array&lt;string, mixed&gt; */
+function format_unit_row(array $row): array
+{
+    return [
+        &#x27;unit_id&#x27; =&gt; (int) $row[&#x27;unit_id&#x27;],
+        &#x27;unit_name&#x27; =&gt; (string) $row[&#x27;unit_name&#x27;],
+        &#x27;unit_type&#x27; =&gt; (string) $row[&#x27;unit_type&#x27;],
+    ];
+}
+
+/** @param array&lt;string, mixed&gt; $row @return array&lt;string, mixed&gt; */
+function format_custodian_row(array $row): array
+{
+    return [
+        &#x27;user_id&#x27; =&gt; (int) $row[&#x27;user_id&#x27;],
+        &#x27;name&#x27; =&gt; (string) $row[&#x27;name&#x27;],
+        &#x27;person_type&#x27; =&gt; (string) $row[&#x27;person_type&#x27;],
+        &#x27;unit_id&#x27; =&gt; (int) $row[&#x27;unit_id&#x27;],
+        &#x27;unit_name&#x27; =&gt; (string) $row[&#x27;unit_name&#x27;],
+    ];
+}
+
+/** @param array&lt;string, mixed&gt; $row @return array&lt;string, mixed&gt; */
+function format_equipment_row(array $row): array
+{
+    return [
+        &#x27;property_id&#x27; =&gt; (string) $row[&#x27;property_id&#x27;],
+        &#x27;equipment_name&#x27; =&gt; (string) $row[&#x27;equipment_name&#x27;],
+        &#x27;spec_model&#x27; =&gt; $row[&#x27;spec_model&#x27;] !== null ? (string) $row[&#x27;spec_model&#x27;] : null,
+        &#x27;purchase_date&#x27; =&gt; (string) $row[&#x27;purchase_date&#x27;],
+        &#x27;useful_life_years&#x27; =&gt; (int) $row[&#x27;useful_life_years&#x27;],
+        &#x27;purchase_amount&#x27; =&gt; number_format((float) $row[&#x27;purchase_amount&#x27;], 2, &#x27;.&#x27;, &#x27;&#x27;),
+        &#x27;funding_source&#x27; =&gt; (string) $row[&#x27;funding_source&#x27;],
+        &#x27;location&#x27; =&gt; (string) $row[&#x27;location&#x27;],
+        &#x27;status&#x27; =&gt; (string) $row[&#x27;status&#x27;],
+        &#x27;custodian_id&#x27; =&gt; (int) $row[&#x27;custodian_id&#x27;],
+        &#x27;custodian_name&#x27; =&gt; (string) $row[&#x27;custodian_name&#x27;],
+        &#x27;unit_id&#x27; =&gt; (int) $row[&#x27;unit_id&#x27;],
+        &#x27;unit_name&#x27; =&gt; (string) $row[&#x27;unit_name&#x27;],
+        &#x27;expiry_date&#x27; =&gt; (string) $row[&#x27;expiry_date&#x27;],
+        &#x27;is_expired&#x27; =&gt; (bool) $row[&#x27;is_expired&#x27;],
+    ];
+}</code></pre>
+      <h3>設計重點</h3>
+      <p>透過白名單式欄位映射，不僅確保前端收到正確的 JSON 型別（例如布林值而非 0/1 字串），也從結構上杜絕敏感欄位外洩。</p>
+    </section>
+
+    <nav class="prev-next" aria-label="頁面導覽">  <a class="prev" href="./handle_pdo_exception.html"><span class="dir">← 上一篇</span><span class="title">handle_pdo_exception()</span></a>  <a class="next" href="./htaccess_rewrite.html"><span class="dir">下一篇 →</span><span class="title">.htaccess 重寫與 Docker 部署設定</span></a></nav>
+  </div>
+</body>
+</html>

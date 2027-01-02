@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>sp_get_equipment_list - SQL 單元文件</title>
+  <link rel="stylesheet" href="../../assets/doc.css">
+</head>
+<body>
+  <div class="container">
+    <nav class="breadcrumbs">
+      <a href="../../index.html">系統總覽</a> /
+      <a href="../../modules/equipment_subsystem.html">設備管理與維修子系統（Equipment &amp; Maintenance Subsystem）</a> /
+      <span>sp_get_equipment_list</span>
+    </nav>
+
+    <header class="header">
+      <h1>sp_get_equipment_list</h1>
+      <p><strong>類型：</strong>Stored Procedure ｜ <strong>來源檔案：</strong><code>equipment_subsystem.sql</code></p>
+      <p>查詢目前保管人名下的設備清單，支援財產編號關鍵字、設備名稱關鍵字、單位、狀態與是否屆齡多條件篩選。</p>
+    </header>
+
+    <section class="section">
+      <h2>呼叫鏈（Call Chain）</h2>
+      <p>由 PHP 設備路由（<code>GET /api/equipment</code>）呼叫。</p>
+    </section>
+
+    <section class="section">
+      <h2>執行流程</h2>
+      <div class="flow-strip"><div class="flow-step">CALL sp_require_role(&#x27;財產保管人&#x27;)</div><div class="flow-step">清理搜尋關鍵字</div><div class="flow-step">篩選 custodian_id = p_actor_id 與各項選填條件</div><div class="flow-step">依 property_id 升冪回傳</div></div>
+    </section>
+
+    <section class="section">
+      <h2>輸入規格（Input）</h2>
+      <table><thead><tr><th>參數 / 來源</th><th>型別</th><th>說明</th></tr></thead><tbody><tr><td><code>p_actor_id</code> (IN)</td><td>INT</td><td>預存程序輸入參數</td></tr><tr><td><code>p_property_id</code> (IN)</td><td>VARCHAR(30)</td><td>預存程序輸入參數</td></tr><tr><td><code>p_equipment_name</code> (IN)</td><td>VARCHAR(100)</td><td>預存程序輸入參數</td></tr><tr><td><code>p_unit_id</code> (IN)</td><td>INT</td><td>預存程序輸入參數</td></tr><tr><td><code>p_status</code> (IN)</td><td>VARCHAR(20)</td><td>預存程序輸入參數</td></tr><tr><td><code>p_is_expired</code> (IN)</td><td>TINYINT</td><td>預存程序輸入參數</td></tr></tbody></table>
+    </section>
+
+    <section class="section">
+      <h2>輸出與副作用（Output）</h2>
+      <table><thead><tr><th>輸出項目 / 欄位</th><th>型別 / 結構</th><th>說明</th></tr></thead><tbody><tr><td>設備清單</td><td>多筆 (v_equipment_detail)</td><td>符合篩選條件的本人保管設備</td></tr></tbody></table>
+    </section>
+
+    <section class="section">
+      <h2>錯誤與例外處理（Errors）</h2>
+      <p>無自訂 <code>SIGNAL 45000</code> 錯誤，僅受 MySQL 內建約束保護。</p>
+    </section>
+
+    
+
+    <section class="section">
+      <h2>相關技術標籤</h2>
+      <p>無特定進階技術標籤。</p>
+    </section>
+
+    <section class="section">
+      <h2>實際 SQL 原始碼</h2>
+      <pre class="code"><code>CREATE PROCEDURE `sp_get_equipment_list`(
+    IN p_actor_id INT,
+    IN p_property_id VARCHAR(30),
+    IN p_equipment_name VARCHAR(100),
+    IN p_unit_id INT,
+    IN p_status VARCHAR(20),
+    IN p_is_expired TINYINT
+)
+BEGIN
+    DECLARE v_pid_kw VARCHAR(30);
+    DECLARE v_name_kw VARCHAR(100);
+
+    CALL `sp_require_role`(p_actor_id, &#x27;財產保管人&#x27;);
+
+    SET v_pid_kw = NULLIF(TRIM(COALESCE(p_property_id, &#x27;&#x27;)), &#x27;&#x27;);
+    SET v_name_kw = NULLIF(TRIM(COALESCE(p_equipment_name, &#x27;&#x27;)), &#x27;&#x27;);
+
+    SELECT *
+      FROM `v_equipment_detail`
+     WHERE `custodian_id` = p_actor_id
+       AND (v_pid_kw IS NULL OR LOCATE(v_pid_kw, `property_id`) &gt; 0)
+       AND (v_name_kw IS NULL OR LOCATE(v_name_kw, `equipment_name`) &gt; 0)
+       AND (p_unit_id IS NULL OR `unit_id` = p_unit_id)
+       AND (p_status IS NULL OR `status` = p_status)
+       AND (p_is_expired IS NULL OR `is_expired` = p_is_expired)
+     ORDER BY `property_id` ASC;
+END</code></pre>
+    </section>
+
+    <nav class="prev-next">
+      <a href="sp_create_equipment.html">&larr; sp_create_equipment</a>
+      <a href="sp_get_equipment_detail.html">sp_get_equipment_detail &rarr;</a>
+    </nav>
+  </div>
+</body>
+</html>

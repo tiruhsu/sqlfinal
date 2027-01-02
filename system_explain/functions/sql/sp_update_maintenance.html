@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>sp_update_maintenance - SQL 單元文件</title>
+  <link rel="stylesheet" href="../../assets/doc.css">
+</head>
+<body>
+  <div class="container">
+    <nav class="breadcrumbs">
+      <a href="../../index.html">系統總覽</a> /
+      <a href="../../modules/equipment_subsystem.html">設備管理與維修子系統（Equipment &amp; Maintenance Subsystem）</a> /
+      <span>sp_update_maintenance</span>
+    </nav>
+
+    <header class="header">
+      <h1>sp_update_maintenance</h1>
+      <p><strong>類型：</strong>Stored Procedure ｜ <strong>來源檔案：</strong><code>equipment_subsystem.sql</code></p>
+      <p>以 JSON Patch 更新本人保管設備之既有維修紀錄進度與完工日期，並受交易鎖定與 trg_maintenance_bu 雙重保護。</p>
+    </header>
+
+    <section class="section">
+      <h2>呼叫鏈（Call Chain）</h2>
+      <p>由 PHP 維修路由（<code>PATCH /api/equipment/{property_id}/maintenance/{repair_id}</code>）呼叫。</p>
+    </section>
+
+    <section class="section">
+      <h2>執行流程</h2>
+      <div class="flow-strip"><div class="flow-step">CALL sp_require_role + JSON_TABLE 檢查白名單</div><div class="flow-step">START TRANSACTION + FOR UPDATE 鎖定設備與維修紀錄</div><div class="flow-step">逐欄解析並驗證日期／狀態</div><div class="flow-step">UPDATE EQUIPMENT_MAINTENANCE（觸發 trg_maintenance_bu）並 COMMIT</div></div>
+    </section>
+
+    <section class="section">
+      <h2>輸入規格（Input）</h2>
+      <table><thead><tr><th>參數 / 來源</th><th>型別</th><th>說明</th></tr></thead><tbody><tr><td><code>p_actor_id</code> (IN)</td><td>INT</td><td>預存程序輸入參數</td></tr><tr><td><code>p_property_id</code> (IN)</td><td>VARCHAR(30)</td><td>預存程序輸入參數</td></tr><tr><td><code>p_repair_id</code> (IN)</td><td>INT</td><td>預存程序輸入參數</td></tr><tr><td><code>p_patch_json</code> (IN)</td><td>JSON</td><td>預存程序輸入參數</td></tr></tbody></table>
+    </section>
+
+    <section class="section">
+      <h2>輸出與副作用（Output）</h2>
+      <table><thead><tr><th>輸出項目 / 欄位</th><th>型別 / 結構</th><th>說明</th></tr></thead><tbody><tr><td>更新後維修紀錄</td><td>1 筆</td><td>repair_id, property_id, repair_date, fault_reason, repair_content, repair_status, completion_date</td></tr></tbody></table>
+    </section>
+
+    <section class="section">
+      <h2>錯誤與例外處理（Errors）</h2>
+      <table><thead><tr><th>狀態碼 / 錯誤類型</th><th>觸發條件與訊息</th></tr></thead><tbody><tr><td>HTTP 422 / SQLSTATE 45000</td><td>修改資料必須為 JSON 物件</td></tr><tr><td>HTTP 422 / SQLSTATE 45000</td><td>包含不允許或未定義的維修修改欄位</td></tr><tr><td>HTTP 404 / SQLSTATE 45000</td><td>查無此財產編號之設備</td></tr><tr><td>HTTP 403 / SQLSTATE 45000</td><td>您無權存取或操作非本人保管之設備</td></tr><tr><td>HTTP 409 / SQLSTATE 45000</td><td>此設備目前為「報廢申請中」，禁止修改維修紀錄</td></tr><tr><td>HTTP 404 / SQLSTATE 45000</td><td>查無該設備對應之維修紀錄編號</td></tr><tr><td>HTTP 422 / SQLSTATE 45000</td><td>欄位 repair_date 不可設為 null</td></tr><tr><td>HTTP 422 / SQLSTATE 45000</td><td>欄位 fault_reason 不可設為 null</td></tr><tr><td>HTTP 422 / SQLSTATE 45000</td><td>故障原因不可為空白</td></tr><tr><td>HTTP 422 / SQLSTATE 45000</td><td>欄位 repair_status 不可設為 null</td></tr><tr><td>HTTP 422 / SQLSTATE 45000</td><td>無效的維修狀態</td></tr></tbody></table>
+    </section>
+
+    
+
+    <section class="section">
+      <h2>相關技術標籤</h2>
+      <div class="pills"><a class="pill" href="../../tech.html#sql-transaction">SQL Transaction 交易</a><a class="pill" href="../../tech.html#for-update">SELECT ... FOR UPDATE</a><a class="pill" href="../../tech.html#signal-45000">SIGNAL SQLSTATE &#x27;45000&#x27;</a><a class="pill" href="../../tech.html#json-table">JSON_TABLE / JSON 函式</a></div>
+    </section>
+
+    <section class="section">
+      <h2>實際 SQL 原始碼</h2>
+      <pre class="code"><code>CREATE PROCEDURE `sp_update_maintenance`(
+    IN p_actor_id INT,
+    IN p_property_id VARCHAR(30),
+    IN p_repair_id INT,
+    IN p_patch_json JSON
+)
+BEGIN
+    DECLARE v_invalid_keys INT DEFAULT 0;
+    DECLARE v_custodian INT;
+    DECLARE v_eq_status VARCHAR(20);
+    DECLARE v_exists INT DEFAULT 0;
+
+    DECLARE v_rdate DATE;
+    DECLARE v_reason TEXT;
+    DECLARE v_content TEXT;
+    DECLARE v_rstatus VARCHAR(20);
+    DECLARE v_cdate DATE;
+
+    DECLARE EXIT HANDLER FOR SQLEXCEPTION, SQLSTATE &#x27;01000&#x27; BEGIN ROLLBACK; RESIGNAL; END;
+
+    CALL `sp_require_role`(p_actor_id, &#x27;財產保管人&#x27;);
+
+    IF p_patch_json IS NULL OR JSON_TYPE(p_patch_json) &lt;&gt; &#x27;OBJECT&#x27; THEN
+        SIGNAL SQLSTATE &#x27;45000&#x27; SET MESSAGE_TEXT = &#x27;[422] 修改資料必須為 JSON 物件&#x27;;
+    END IF;
+
+    SELECT COUNT(*) INTO v_invalid_keys
+      FROM JSON_TABLE(JSON_KEYS(p_patch_json), &#x27;$[*]&#x27; COLUMNS (`k` VARCHAR(64) PATH &#x27;$&#x27;)) AS jt
+     WHERE jt.`k` NOT IN (&#x27;repair_date&#x27;, &#x27;fault_reason&#x27;, &#x27;repair_content&#x27;, &#x27;repair_status&#x27;, &#x27;completion_date&#x27;);
+    IF v_invalid_keys &gt; 0 THEN
+        SIGNAL SQLSTATE &#x27;45000&#x27; SET MESSAGE_TEXT = &#x27;[422] 包含不允許或未定義的維修修改欄位&#x27;;
+    END IF;
+
+    START TRANSACTION;
+    SELECT `custodian_id`, `status` INTO v_custodian, v_eq_status
+      FROM `EQUIPMENT` WHERE `property_id` = p_property_id FOR UPDATE;
+    IF v_custodian IS NULL THEN
+        SIGNAL SQLSTATE &#x27;45000&#x27; SET MESSAGE_TEXT = &#x27;[404] 查無此財產編號之設備&#x27;;
+    END IF;
+    IF v_custodian &lt;&gt; p_actor_id THEN
+        SIGNAL SQLSTATE &#x27;45000&#x27; SET MESSAGE_TEXT = &#x27;[403] 您無權存取或操作非本人保管之設備&#x27;;
+    END IF;
+    IF v_eq_status = &#x27;報廢申請中&#x27; THEN
+        SIGNAL SQLSTATE &#x27;45000&#x27; SET MESSAGE_TEXT = &#x27;[409] 此設備目前為「報廢申請中」，禁止修改維修紀錄&#x27;;
+    END IF;
+
+    SELECT COUNT(*), MAX(`repair_date`), MAX(`fault_reason`), MAX(`repair_content`), MAX(`repair_status`), MAX(`completion_date`)
+      INTO v_exists, v_rdate, v_reason, v_content, v_rstatus, v_cdate
+      FROM `EQUIPMENT_MAINTENANCE`
+     WHERE `repair_id` = p_repair_id AND `property_id` = p_property_id
+       FOR UPDATE;
+    IF v_exists = 0 THEN
+        SIGNAL SQLSTATE &#x27;45000&#x27; SET MESSAGE_TEXT = &#x27;[404] 查無該設備對應之維修紀錄編號&#x27;;
+    END IF;
+
+    IF JSON_CONTAINS_PATH(p_patch_json, &#x27;one&#x27;, &#x27;$.repair_date&#x27;) THEN
+        IF JSON_TYPE(JSON_EXTRACT(p_patch_json, &#x27;$.repair_date&#x27;)) = &#x27;NULL&#x27; THEN
+            SIGNAL SQLSTATE &#x27;45000&#x27; SET MESSAGE_TEXT = &#x27;[422] 欄位 repair_date 不可設為 null&#x27;;
+        END IF;
+        SET v_rdate = CAST(JSON_UNQUOTE(JSON_EXTRACT(p_patch_json, &#x27;$.repair_date&#x27;)) AS DATE);
+    END IF;
+
+    IF JSON_CONTAINS_PATH(p_patch_json, &#x27;one&#x27;, &#x27;$.fault_reason&#x27;) THEN
+        IF JSON_TYPE(JSON_EXTRACT(p_patch_json, &#x27;$.fault_reason&#x27;)) = &#x27;NULL&#x27; THEN
+            SIGNAL SQLSTATE &#x27;45000&#x27; SET MESSAGE_TEXT = &#x27;[422] 欄位 fault_reason 不可設為 null&#x27;;
+        END IF;
+        SET v_reason = TRIM(JSON_UNQUOTE(JSON_EXTRACT(p_patch_json, &#x27;$.fault_reason&#x27;)));
+        IF v_reason = &#x27;&#x27; THEN
+            SIGNAL SQLSTATE &#x27;45000&#x27; SET MESSAGE_TEXT = &#x27;[422] 故障原因不可為空白&#x27;;
+        END IF;
+    END IF;
+
+    IF JSON_CONTAINS_PATH(p_patch_json, &#x27;one&#x27;, &#x27;$.repair_content&#x27;) THEN
+        IF JSON_TYPE(JSON_EXTRACT(p_patch_json, &#x27;$.repair_content&#x27;)) = &#x27;NULL&#x27; THEN
+            SET v_content = NULL;
+        ELSE
+            SET v_content = NULLIF(TRIM(JSON_UNQUOTE(JSON_EXTRACT(p_patch_json, &#x27;$.repair_content&#x27;))), &#x27;&#x27;);
+        END IF;
+    END IF;
+
+    IF JSON_CONTAINS_PATH(p_patch_json, &#x27;one&#x27;, &#x27;$.repair_status&#x27;) THEN
+        IF JSON_TYPE(JSON_EXTRACT(p_patch_json, &#x27;$.repair_status&#x27;)) = &#x27;NULL&#x27; THEN
+            SIGNAL SQLSTATE &#x27;45000&#x27; SET MESSAGE_TEXT = &#x27;[422] 欄位 repair_status 不可設為 null&#x27;;
+        END IF;
+        SET v_rstatus = TRIM(JSON_UNQUOTE(JSON_EXTRACT(p_patch_json, &#x27;$.repair_status&#x27;)));
+        IF v_rstatus NOT IN (&#x27;待維修&#x27;, &#x27;維修中&#x27;, &#x27;已完成&#x27;) THEN
+            SIGNAL SQLSTATE &#x27;45000&#x27; SET MESSAGE_TEXT = &#x27;[422] 無效的維修狀態&#x27;;
+        END IF;
+    END IF;
+
+    IF JSON_CONTAINS_PATH(p_patch_json, &#x27;one&#x27;, &#x27;$.completion_date&#x27;) THEN
+        IF JSON_TYPE(JSON_EXTRACT(p_patch_json, &#x27;$.completion_date&#x27;)) = &#x27;NULL&#x27; THEN
+            SET v_cdate = NULL;
+        ELSE
+            SET v_cdate = CAST(JSON_UNQUOTE(JSON_EXTRACT(p_patch_json, &#x27;$.completion_date&#x27;)) AS DATE);
+        END IF;
+    END IF;
+
+    UPDATE `EQUIPMENT_MAINTENANCE`
+       SET `repair_date` = v_rdate,
+           `fault_reason` = v_reason,
+           `repair_content` = v_content,
+           `repair_status` = v_rstatus,
+           `completion_date` = v_cdate
+     WHERE `repair_id` = p_repair_id AND `property_id` = p_property_id;
+
+    COMMIT;
+
+    SELECT `repair_id`, `property_id`, `repair_date`, `fault_reason`,
+           `repair_content`, `repair_status`, `completion_date`
+      FROM `EQUIPMENT_MAINTENANCE`
+     WHERE `repair_id` = p_repair_id AND `property_id` = p_property_id;
+END</code></pre>
+    </section>
+
+    <nav class="prev-next">
+      <a href="sp_create_maintenance.html">&larr; sp_create_maintenance</a>
+      <a href="../../modules/equipment_subsystem.html">返回 設備管理與維修子系統（Equipment &amp; Maintenance Subsystem） &rarr;</a>
+    </nav>
+  </div>
+</body>
+</html>

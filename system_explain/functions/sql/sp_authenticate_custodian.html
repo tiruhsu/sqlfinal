@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>sp_authenticate_custodian - SQL 單元文件</title>
+  <link rel="stylesheet" href="../../assets/doc.css">
+</head>
+<body>
+  <div class="container">
+    <nav class="breadcrumbs">
+      <a href="../../index.html">系統總覽</a> /
+      <a href="../../modules/equipment_subsystem.html">設備管理與維修子系統（Equipment &amp; Maintenance Subsystem）</a> /
+      <span>sp_authenticate_custodian</span>
+    </nav>
+
+    <header class="header">
+      <h1>sp_authenticate_custodian</h1>
+      <p><strong>類型：</strong>Stored Procedure ｜ <strong>來源檔案：</strong><code>equipment_subsystem.sql</code></p>
+      <p>驗證使用者帳號啟用中且具備財產保管人（CUSTODIAN）身分，並回傳保管人基本與單位資訊。</p>
+    </header>
+
+    <section class="section">
+      <h2>呼叫鏈（Call Chain）</h2>
+      <p>由 PHP 認證層 <code>require_authenticated_custodian</code> 呼叫。</p>
+    </section>
+
+    <section class="section">
+      <h2>執行流程</h2>
+      <div class="flow-strip"><div class="flow-step">檢查 USER_ACCOUNT.is_active = 1（否則 [401]）</div><div class="flow-step">檢查 CUSTODIAN 角色（否則 [403]）</div><div class="flow-step">回傳保管人與單位資訊</div></div>
+    </section>
+
+    <section class="section">
+      <h2>輸入規格（Input）</h2>
+      <table><thead><tr><th>參數 / 來源</th><th>型別</th><th>說明</th></tr></thead><tbody><tr><td><code>p_user_id</code> (IN)</td><td>INT</td><td>預存程序輸入參數</td></tr></tbody></table>
+    </section>
+
+    <section class="section">
+      <h2>輸出與副作用（Output）</h2>
+      <table><thead><tr><th>輸出項目 / 欄位</th><th>型別 / 結構</th><th>說明</th></tr></thead><tbody><tr><td>保管人資訊</td><td>1 筆</td><td>user_id, name, account, person_type, unit_id, unit_name</td></tr></tbody></table>
+    </section>
+
+    <section class="section">
+      <h2>錯誤與例外處理（Errors）</h2>
+      <table><thead><tr><th>狀態碼 / 錯誤類型</th><th>觸發條件與訊息</th></tr></thead><tbody><tr><td>HTTP 401 / SQLSTATE 45000</td><td>查無此使用者帳號或帳號已停用，請確認登入狀態或 X-User-Id 是否正確</td></tr><tr><td>HTTP 403 / SQLSTATE 45000</td><td>此帳號不具備財產保管人（CUSTODIAN）角色權限</td></tr></tbody></table>
+    </section>
+
+    
+
+    <section class="section">
+      <h2>相關技術標籤</h2>
+      <div class="pills"><a class="pill" href="../../tech.html#signal-45000">SIGNAL SQLSTATE &#x27;45000&#x27;</a></div>
+    </section>
+
+    <section class="section">
+      <h2>實際 SQL 原始碼</h2>
+      <pre class="code"><code>CREATE PROCEDURE `sp_authenticate_custodian`(IN p_user_id INT)
+BEGIN
+    DECLARE v_active TINYINT(1);
+    DECLARE v_person_type VARCHAR(10);
+
+    SELECT `is_active` INTO v_active FROM `USER_ACCOUNT` WHERE `user_id` = p_user_id;
+    IF v_active IS NULL OR v_active &lt;&gt; 1 THEN
+        SIGNAL SQLSTATE &#x27;45000&#x27;
+            SET MESSAGE_TEXT = &#x27;[401] 查無此使用者帳號或帳號已停用，請確認登入狀態或 X-User-Id 是否正確&#x27;;
+    END IF;
+
+    SELECT `person_type` INTO v_person_type FROM `CUSTODIAN` WHERE `user_id` = p_user_id;
+    IF v_person_type IS NULL THEN
+        SIGNAL SQLSTATE &#x27;45000&#x27;
+            SET MESSAGE_TEXT = &#x27;[403] 此帳號不具備財產保管人（CUSTODIAN）角色權限&#x27;;
+    END IF;
+
+    SELECT u.`user_id`, u.`name`, u.`account`, c.`person_type`, u.`unit_id`, un.`unit_name`
+      FROM `USER_ACCOUNT` AS u
+      JOIN `CUSTODIAN` AS c ON u.`user_id` = c.`user_id`
+      JOIN `UNIT` AS un ON u.`unit_id` = un.`unit_id`
+     WHERE u.`user_id` = p_user_id;
+END</code></pre>
+    </section>
+
+    <nav class="prev-next">
+      <a href="sp_require_role.html">&larr; sp_require_role</a>
+      <a href="sp_get_units.html">sp_get_units &rarr;</a>
+    </nav>
+  </div>
+</body>
+</html>

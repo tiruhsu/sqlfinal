@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>sp_create_equipment - SQL 單元文件</title>
+  <link rel="stylesheet" href="../../assets/doc.css">
+</head>
+<body>
+  <div class="container">
+    <nav class="breadcrumbs">
+      <a href="../../index.html">系統總覽</a> /
+      <a href="../../modules/equipment_subsystem.html">設備管理與維修子系統（Equipment &amp; Maintenance Subsystem）</a> /
+      <span>sp_create_equipment</span>
+    </nav>
+
+    <header class="header">
+      <h1>sp_create_equipment</h1>
+      <p><strong>類型：</strong>Stored Procedure ｜ <strong>來源檔案：</strong><code>equipment_subsystem.sql</code></p>
+      <p>由財產保管人新增一筆狀態為「使用中」的設備主檔，並於交易內以 FOR UPDATE 防止財產編號重複。</p>
+    </header>
+
+    <section class="section">
+      <h2>呼叫鏈（Call Chain）</h2>
+      <p>由 PHP 設備路由（<code>POST /api/equipment</code>）呼叫。</p>
+    </section>
+
+    <section class="section">
+      <h2>執行流程</h2>
+      <div class="flow-strip"><div class="flow-step">CALL sp_require_role(&#x27;財產保管人&#x27;)</div><div class="flow-step">驗證必填欄位、使用年限&gt;0、金額&gt;=0 與單位存在</div><div class="flow-step">START TRANSACTION + FOR UPDATE 檢查 property_id 重複</div><div class="flow-step">INSERT EQUIPMENT 並 COMMIT</div><div class="flow-step">回傳 v_equipment_detail</div></div>
+    </section>
+
+    <section class="section">
+      <h2>輸入規格（Input）</h2>
+      <table><thead><tr><th>參數 / 來源</th><th>型別</th><th>說明</th></tr></thead><tbody><tr><td><code>p_actor_id</code> (IN)</td><td>INT</td><td>預存程序輸入參數</td></tr><tr><td><code>p_property_id</code> (IN)</td><td>VARCHAR(30)</td><td>預存程序輸入參數</td></tr><tr><td><code>p_equipment_name</code> (IN)</td><td>VARCHAR(100)</td><td>預存程序輸入參數</td></tr><tr><td><code>p_spec_model</code> (IN)</td><td>VARCHAR(100)</td><td>預存程序輸入參數</td></tr><tr><td><code>p_purchase_date</code> (IN)</td><td>DATE</td><td>預存程序輸入參數</td></tr><tr><td><code>p_useful_life_years</code> (IN)</td><td>INT</td><td>預存程序輸入參數</td></tr><tr><td><code>p_purchase_amount</code> (IN)</td><td>DECIMAL(12, 2)</td><td>預存程序輸入參數</td></tr><tr><td><code>p_funding_source</code> (IN)</td><td>VARCHAR(50)</td><td>預存程序輸入參數</td></tr><tr><td><code>p_location</code> (IN)</td><td>VARCHAR(100)</td><td>預存程序輸入參數</td></tr><tr><td><code>p_unit_id</code> (IN)</td><td>INT</td><td>預存程序輸入參數</td></tr></tbody></table>
+    </section>
+
+    <section class="section">
+      <h2>輸出與副作用（Output）</h2>
+      <table><thead><tr><th>輸出項目 / 欄位</th><th>型別 / 結構</th><th>說明</th></tr></thead><tbody><tr><td>新建設備詳情</td><td>1 筆 (v_equipment_detail)</td><td>含導出屬性 expiry_date 與 is_expired</td></tr></tbody></table>
+    </section>
+
+    <section class="section">
+      <h2>錯誤與例外處理（Errors）</h2>
+      <table><thead><tr><th>狀態碼 / 錯誤類型</th><th>觸發條件與訊息</th></tr></thead><tbody><tr><td>HTTP 422 / SQLSTATE 45000</td><td>財產編號不可為空白</td></tr><tr><td>HTTP 422 / SQLSTATE 45000</td><td>設備名稱不可為空白</td></tr><tr><td>HTTP 422 / SQLSTATE 45000</td><td>購入日期不可為空</td></tr><tr><td>HTTP 422 / SQLSTATE 45000</td><td>使用年限須大於 0</td></tr><tr><td>HTTP 422 / SQLSTATE 45000</td><td>購入金額須大於等於 0</td></tr><tr><td>HTTP 422 / SQLSTATE 45000</td><td>經費來源不可為空白</td></tr><tr><td>HTTP 422 / SQLSTATE 45000</td><td>存放位置不可為空白</td></tr><tr><td>HTTP 422 / SQLSTATE 45000</td><td>所屬單位編號不存在</td></tr><tr><td>HTTP 409 / SQLSTATE 45000</td><td>財產編號已存在，不可重複新增</td></tr></tbody></table>
+    </section>
+
+    
+
+    <section class="section">
+      <h2>相關技術標籤</h2>
+      <div class="pills"><a class="pill" href="../../tech.html#sql-transaction">SQL Transaction 交易</a><a class="pill" href="../../tech.html#for-update">SELECT ... FOR UPDATE</a><a class="pill" href="../../tech.html#signal-45000">SIGNAL SQLSTATE &#x27;45000&#x27;</a></div>
+    </section>
+
+    <section class="section">
+      <h2>實際 SQL 原始碼</h2>
+      <pre class="code"><code>CREATE PROCEDURE `sp_create_equipment`(
+    IN p_actor_id INT,
+    IN p_property_id VARCHAR(30),
+    IN p_equipment_name VARCHAR(100),
+    IN p_spec_model VARCHAR(100),
+    IN p_purchase_date DATE,
+    IN p_useful_life_years INT,
+    IN p_purchase_amount DECIMAL(12, 2),
+    IN p_funding_source VARCHAR(50),
+    IN p_location VARCHAR(100),
+    IN p_unit_id INT
+)
+BEGIN
+    DECLARE v_pid VARCHAR(30);
+    DECLARE v_name VARCHAR(100);
+    DECLARE v_spec VARCHAR(100);
+    DECLARE v_funding VARCHAR(50);
+    DECLARE v_loc VARCHAR(100);
+    DECLARE EXIT HANDLER FOR SQLEXCEPTION, SQLSTATE &#x27;01000&#x27; BEGIN ROLLBACK; RESIGNAL; END;
+
+    CALL `sp_require_role`(p_actor_id, &#x27;財產保管人&#x27;);
+
+    SET v_pid = TRIM(COALESCE(p_property_id, &#x27;&#x27;));
+    SET v_name = TRIM(COALESCE(p_equipment_name, &#x27;&#x27;));
+    SET v_spec = NULLIF(TRIM(COALESCE(p_spec_model, &#x27;&#x27;)), &#x27;&#x27;);
+    SET v_funding = TRIM(COALESCE(p_funding_source, &#x27;&#x27;));
+    SET v_loc = TRIM(COALESCE(p_location, &#x27;&#x27;));
+
+    IF v_pid = &#x27;&#x27; THEN
+        SIGNAL SQLSTATE &#x27;45000&#x27; SET MESSAGE_TEXT = &#x27;[422] 財產編號不可為空白&#x27;;
+    END IF;
+    IF v_name = &#x27;&#x27; THEN
+        SIGNAL SQLSTATE &#x27;45000&#x27; SET MESSAGE_TEXT = &#x27;[422] 設備名稱不可為空白&#x27;;
+    END IF;
+    IF p_purchase_date IS NULL THEN
+        SIGNAL SQLSTATE &#x27;45000&#x27; SET MESSAGE_TEXT = &#x27;[422] 購入日期不可為空&#x27;;
+    END IF;
+    IF p_useful_life_years IS NULL OR p_useful_life_years &lt;= 0 THEN
+        SIGNAL SQLSTATE &#x27;45000&#x27; SET MESSAGE_TEXT = &#x27;[422] 使用年限須大於 0&#x27;;
+    END IF;
+    IF p_purchase_amount IS NULL OR p_purchase_amount &lt; 0 THEN
+        SIGNAL SQLSTATE &#x27;45000&#x27; SET MESSAGE_TEXT = &#x27;[422] 購入金額須大於等於 0&#x27;;
+    END IF;
+    IF v_funding = &#x27;&#x27; THEN
+        SIGNAL SQLSTATE &#x27;45000&#x27; SET MESSAGE_TEXT = &#x27;[422] 經費來源不可為空白&#x27;;
+    END IF;
+    IF v_loc = &#x27;&#x27; THEN
+        SIGNAL SQLSTATE &#x27;45000&#x27; SET MESSAGE_TEXT = &#x27;[422] 存放位置不可為空白&#x27;;
+    END IF;
+    IF p_unit_id IS NULL OR NOT EXISTS (SELECT 1 FROM `UNIT` WHERE `unit_id` = p_unit_id) THEN
+        SIGNAL SQLSTATE &#x27;45000&#x27; SET MESSAGE_TEXT = &#x27;[422] 所屬單位編號不存在&#x27;;
+    END IF;
+
+    START TRANSACTION;
+    IF EXISTS (SELECT 1 FROM `EQUIPMENT` WHERE `property_id` = v_pid FOR UPDATE) THEN
+        SIGNAL SQLSTATE &#x27;45000&#x27; SET MESSAGE_TEXT = &#x27;[409] 財產編號已存在，不可重複新增&#x27;;
+    END IF;
+
+    INSERT INTO `EQUIPMENT` (
+        `property_id`, `equipment_name`, `spec_model`, `purchase_date`,
+        `useful_life_years`, `purchase_amount`, `funding_source`,
+        `location`, `status`, `custodian_id`, `unit_id`
+    ) VALUES (
+        v_pid, v_name, v_spec, p_purchase_date,
+        p_useful_life_years, p_purchase_amount, v_funding,
+        v_loc, &#x27;使用中&#x27;, p_actor_id, p_unit_id
+    );
+    COMMIT;
+
+    SELECT * FROM `v_equipment_detail` WHERE `property_id` = v_pid;
+END</code></pre>
+    </section>
+
+    <nav class="prev-next">
+      <a href="sp_get_custodians.html">&larr; sp_get_custodians</a>
+      <a href="sp_get_equipment_list.html">sp_get_equipment_list &rarr;</a>
+    </nav>
+  </div>
+</body>
+</html>

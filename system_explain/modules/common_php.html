@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PHP 共用函式庫（src/） - 系統技術說明書</title>
+  <link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+  <div class="container">
+    <nav class="breadcrumbs" aria-label="麵包屑導覽">
+      <a href="../index.html">首頁</a><span class="sep">/</span><span>PHP 共用函式庫</span>
+    </nav>
+
+    <header class="header">
+      <h1>PHP 共用函式庫（src/）</h1>
+      <p>涵蓋資料庫存取（db.php）、身分認證與角色守衛（auth.php）、JSON 回應與例外轉譯（response.php）。</p>
+      <div class="header-meta"><span><strong>包含檔案：</strong>src/db.php、src/auth.php、src/response.php</span><span><strong>函式說明頁：</strong>11 篇</span></div>
+    </header>
+
+    <section class="section">
+      <h2>模組定位與職責</h2>
+      <p>PHP 共用函式庫由 <code>src/db.php</code>、<code>src/auth.php</code> 與 <code>src/response.php</code> 三個檔案組成，提供資料庫連線與 Stored Procedure 呼叫封裝、Bearer Token 與角色權限守衛，以及統一的 JSON 回應、例外轉譯與資料列格式化機制。</p>
+      <div class="call-chain"><span>public/index.php</span> <span class="arrow">→</span> <span>src/auth.php（身分與角色）</span> <span class="arrow">→</span> <span>src/db.php（PDO CALL SP）</span> <span class="arrow">→</span> <span>src/response.php（格式化 / 例外轉譯）</span></div>
+      <h3>核心技術</h3>
+      <div class="pills">
+  <a class="pill" href="../tech.html#pdo-prepared">PDO 預處理語句</a>
+  <a class="pill" href="../tech.html#emulate-prepares">關閉模擬預處理</a>
+  <a class="pill" href="../tech.html#utf8mb4-collation">utf8mb4 編碼與排序</a>
+  <a class="pill" href="../tech.html#out-params">SP OUT 輸出參數</a>
+  <a class="pill" href="../tech.html#multi-rowset">多結果集處理</a>
+  <a class="pill" href="../tech.html#sha256-token">SHA-256 Token 雜湊</a>
+  <a class="pill" href="../tech.html#signal-45000">SQLSTATE 45000 錯誤碼</a>
+</div>
+    </section>
+
+    <section class="section">
+      <h2>函式清冊（共 11 篇）</h2>
+      <table>
+  <thead>
+    <tr>
+      <th>函式 / 群組</th>
+      <th>來源位置</th>
+      <th>功能摘要</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><a href="../functions/php/get_pdo.html"><code>get_pdo()</code></a></td>
+      <td><code>src/db.php (L7-L29)</code></td>
+      <td>建立並快取 MySQL PDO 單例連線，強制 utf8mb4、關閉模擬預處理並開啟例外模式。</td>
+    </tr>
+    <tr>
+      <td><a href="../functions/php/call_sp.html"><code>call_sp()</code></a></td>
+      <td><code>src/db.php (L37-L47)</code></td>
+      <td>執行回傳單一結果集（或無結果集）的 Stored Procedure，並確實釋放後續游標。</td>
+    </tr>
+    <tr>
+      <td><a href="../functions/php/call_sp_all.html"><code>call_sp_all()</code></a></td>
+      <td><code>src/db.php (L55-L67)</code></td>
+      <td>執行會回傳多個結果集的 Stored Procedure，依序收集每個非空結果集。</td>
+    </tr>
+    <tr>
+      <td><a href="../functions/php/call_sp_out.html"><code>call_sp_out()</code></a></td>
+      <td><code>src/db.php (L74-L87)</code></td>
+      <td>執行含 OUT 參數的 Stored Procedure，透過 MySQL Session 變數取回輸出值。</td>
+    </tr>
+    <tr>
+      <td><a href="../functions/php/get_bearer_token.html"><code>get_bearer_token()</code></a></td>
+      <td><code>src/auth.php (L7-L33)</code></td>
+      <td>從多種 Apache / PHP 標頭來源擷取 Authorization Bearer Token。</td>
+    </tr>
+    <tr>
+      <td><a href="../functions/php/require_authenticated_user.html"><code>require_authenticated_user()</code></a></td>
+      <td><code>src/auth.php (L40-L59)</code></td>
+      <td>驗證請求者身分並回傳正規化使用者資料，支援 Bearer Token 與測試用 X-User-Id。</td>
+    </tr>
+    <tr>
+      <td><a href="../functions/php/require_role.html"><code>require_role()</code></a></td>
+      <td><code>src/auth.php (L66-L79)</code></td>
+      <td>檢查已登入使用者是否具備任一指定角色（OR 條件），不足時回傳 403。</td>
+    </tr>
+    <tr>
+      <td><a href="../functions/php/require_authenticated_custodian.html"><code>require_authenticated_custodian()</code></a></td>
+      <td><code>src/auth.php (L86-L92)</code></td>
+      <td>一步完成登入驗證與財產保管人（CUSTODIAN）角色檢查的便捷守衛函式。</td>
+    </tr>
+    <tr>
+      <td><a href="../functions/php/json_response.html"><code>json_response() 與 json_error()</code></a></td>
+      <td><code>src/response.php (L4-L15)</code></td>
+      <td>統一輸出 UTF-8 JSON 回應、設定 HTTP 狀態碼並以 never 型別立即終止請求。</td>
+    </tr>
+    <tr>
+      <td><a href="../functions/php/handle_pdo_exception.html"><code>handle_pdo_exception()</code></a></td>
+      <td><code>src/response.php (L20-L52)</code></td>
+      <td>將 MySQL Stored Procedure / Trigger 拋出的 SQLSTATE 45000 與驅動錯誤精準轉譯為 RESTful HTTP 狀態碼。</td>
+    </tr>
+    <tr>
+      <td><a href="../functions/php/formatters.html"><code>資料列格式化函式群（format_*_row）</code></a></td>
+      <td><code>src/response.php (L55-L256)</code></td>
+      <td>共 12 個型別正規化函式，將 MySQL 回傳的資料列轉為嚴格型別的 JSON 物件。</td>
+    </tr>
+  </tbody>
+</table>
+    </section>
+
+    <nav class="prev-next" aria-label="頁面導覽">  <a class="prev" href="../index.html"><span class="dir">← 上一篇</span><span class="title">系統總覽首頁</span></a>  <a class="next" href="./router_index.html"><span class="dir">下一篇 →</span><span class="title">路由與部署入口（public/）</span></a></nav>
+  </div>
+</body>
+</html>

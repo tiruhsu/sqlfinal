@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>路由群組：CORS、Auth、Me、Admin 與 Dashboard - 系統技術說明書</title>
+  <link rel="stylesheet" href="../../assets/doc.css">
+</head>
+<body>
+  <div class="container">
+    <nav class="breadcrumbs" aria-label="麵包屑導覽">
+      <a href="../../index.html">首頁</a><span class="sep">/</span><a href="../../modules/router_index.html">路由與部署入口</a><span class="sep">/</span><span>路由群組：CORS、Auth、Me、Admin 與 Dashboard</span>
+    </nav>
+
+    <header class="header">
+      <h1>路由群組：CORS、Auth、Me、Admin 與 Dashboard</h1>
+      <p>處理跨來源標頭、輸入工具函式、健康檢查、登入登出、個人資料、人員與單位管理、儀表板及參考清單。</p>
+      <div class="header-meta"><span><strong>所屬模組：</strong>路由與部署入口</span><span><strong>來源檔案：</strong>public/index.php (L1-L299)</span><span><strong>層級：</strong>PHP 後端層</span></div>
+    </header>
+
+    <section class="section">
+      <h2>呼叫鏈與技術標籤</h2>
+      <div class="call-chain"><span>public/index.php</span> <span class="arrow">→</span> <span>CORS + OPTIONS 204</span> <span class="arrow">→</span> <span>read_json_object() / is_valid_date()</span> <span class="arrow">→</span> <span>require_authenticated_user() + require_role()</span> <span class="arrow">→</span> <span>call_sp() → json_response()</span></div>
+      <h3>相關關鍵技術</h3>
+      <div class="pills">
+  <a class="pill" href="../../tech.html#cors">CORS 跨來源存取</a>
+  <a class="pill" href="../../tech.html#bcrypt">BCrypt 密碼雜湊</a>
+  <a class="pill" href="../../tech.html#sha256-token">SHA-256 Token 雜湊</a>
+  <a class="pill" href="../../tech.html#pdo-prepared">PDO 預處理語句</a>
+  <a class="pill" href="../../tech.html#signal-45000">SQLSTATE 45000 錯誤碼</a>
+  <a class="pill" href="../../tech.html#views">資料庫視圖</a>
+</div>
+    </section>
+
+    <section class="section">
+      <h2>執行流程</h2>
+      <div class="flow-strip">
+  <div class="flow-step"><span class="step-num">Step 1</span><span class="step-title">CORS 與預檢處理</span><span class="step-desc">依 CORS_ORIGINS 設定 Access-Control-Allow-* 標頭，OPTIONS 預檢直接回傳 204。</span></div>
+  <div class="flow-step"><span class="step-num">Step 2</span><span class="step-title">健康檢查與認證</span><span class="step-desc">GET /api/health 測試 SELECT 1；POST /api/auth/login 驗證 BCrypt 密碼並核發 64 字元隨機 Token（存 SHA-256，效期 8 小時）。</span></div>
+  <div class="flow-step"><span class="step-num">Step 3</span><span class="step-title">個人設定與改密碼</span><span class="step-desc">PATCH /api/me 更新聯絡方式；POST /api/me/password 驗證舊密碼並以 PASSWORD_BCRYPT 重新雜湊。</span></div>
+  <div class="flow-step"><span class="step-num">Step 4</span><span class="step-title">系統管理與儀表板</span><span class="step-desc">Admin 路由限 manager 角色操作人員/單位；GET /api/dashboard 彙整統計、長條/圓餅圖與最近 15 筆異動。</span></div>
+</div>
+    </section>
+
+    <section class="section">
+      <h2>輸入參數</h2>
+      <table>
+  <thead>
+    <tr>
+      <th>參數 / 來源</th>
+      <th>型別 / 格式</th>
+      <th>說明</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>GET /api/health</code></td>
+      <td>免驗證</td>
+      <td>測試資料庫連線狀態。</td>
+    </tr>
+    <tr>
+      <td><code>POST /api/auth/login</code></td>
+      <td><code>{account, password}</code></td>
+      <td>登入並回傳 <code>token</code>、<code>expires_at</code>、<code>user</code>。</td>
+    </tr>
+    <tr>
+      <td><code>POST /api/auth/logout</code></td>
+      <td>Bearer Token</td>
+      <td>撤銷目前 Token（<code>sp_revoke_auth_token</code>）。</td>
+    </tr>
+    <tr>
+      <td><code>GET /api/auth/me</code></td>
+      <td>已登入</td>
+      <td>回傳目前登入者資料與角色旗標。</td>
+    </tr>
+    <tr>
+      <td><code>PATCH /api/me</code> / <code>POST /api/me/password</code></td>
+      <td>已登入</td>
+      <td>更新電話/信箱或變更密碼（新密碼至少 8 字元）。</td>
+    </tr>
+    <tr>
+      <td><code>GET/POST/PATCH /api/admin/users*</code></td>
+      <td><code>manager</code></td>
+      <td>列出、新增、修改人員與重設密碼。</td>
+    </tr>
+    <tr>
+      <td><code>POST/PATCH /api/admin/units*</code></td>
+      <td><code>manager</code></td>
+      <td>新增與修改單位資料。</td>
+    </tr>
+    <tr>
+      <td><code>GET /api/dashboard</code> / <code>/api/units</code> / <code>/api/custodians</code></td>
+      <td>已登入</td>
+      <td>儀表板統計圖表與下拉參考清單。</td>
+    </tr>
+  </tbody>
+</table>
+    </section>
+
+    <section class="section">
+      <h2>輸出結果</h2>
+      <table>
+  <thead>
+    <tr>
+      <th>輸出項目</th>
+      <th>型別 / 狀態碼</th>
+      <th>說明</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>成功回應</td>
+      <td><code>200 OK</code> / <code>201 Created</code> / <code>204 No Content</code></td>
+      <td>依端點回傳對應格式化 JSON 物件或陣列。</td>
+    </tr>
+  </tbody>
+</table>
+    </section>
+
+    <section class="section">
+      <h2>錯誤處理與狀態碼</h2>
+      <table>
+  <thead>
+    <tr>
+      <th>錯誤 / 狀態碼</th>
+      <th>觸發條件</th>
+      <th>處理方式</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>401 Unauthorized</code></td>
+      <td>帳密錯誤 / 原密碼錯誤 / 未登入</td>
+      <td>統一透過 <code>json_error()</code> 回傳。</td>
+    </tr>
+    <tr>
+      <td><code>403 Forbidden</code></td>
+      <td>帳號已停用 / 非 manager</td>
+      <td>由登入檢查或 <code>require_role()</code> 攔截。</td>
+    </tr>
+    <tr>
+      <td><code>422 Unprocessable Entity</code></td>
+      <td>JSON 格式錯誤 / 密碼少於 8 碼 / 欄位型別不符</td>
+      <td>由 <code>read_json_object()</code> 與前置驗證攔截。</td>
+    </tr>
+    <tr>
+      <td><code>503 Service Unavailable</code></td>
+      <td>健康檢查資料庫異常</td>
+      <td>僅 <code>/api/health</code> 回傳。</td>
+    </tr>
+  </tbody>
+</table>
+    </section>
+
+    <section class="section">
+      <h2>實際程式碼片段</h2>
+      <p>擷取自 <code>public/index.php (L1-L299)</code>：</p>
+      <pre class="code"><code>    // =========================================================================
+    if ($method === &#x27;POST&#x27; &amp;&amp; $path === &#x27;/api/auth/login&#x27;) {
+        $body = read_json_object();
+        $account = isset($body[&#x27;account&#x27;]) &amp;&amp; is_string($body[&#x27;account&#x27;]) ? trim($body[&#x27;account&#x27;]) : &#x27;&#x27;;
+        $password = isset($body[&#x27;password&#x27;]) &amp;&amp; is_string($body[&#x27;password&#x27;]) ? $body[&#x27;password&#x27;] : &#x27;&#x27;;
+        if ($account === &#x27;&#x27; || $password === &#x27;&#x27;) {
+            json_error(&#x27;請輸入帳號與密碼&#x27;, 422);
+        }
+
+        $rows = call_sp($pdo, &#x27;CALL sp_get_login_user(?)&#x27;, [$account]);
+        if (empty($rows) || !password_verify($password, (string) $rows[0][&#x27;password_hash&#x27;])) {
+            json_error(&#x27;帳號或密碼錯誤&#x27;, 401);
+        }
+        if ((int) $rows[0][&#x27;is_active&#x27;] !== 1) {
+            json_error(&#x27;帳號已停用&#x27;, 403);
+        }
+
+        $userId = (int) $rows[0][&#x27;user_id&#x27;];
+        $token = bin2hex(random_bytes(32));
+        $tokenHash = hash(&#x27;sha256&#x27;, $token);
+        $expRows = call_sp($pdo, &#x27;CALL sp_create_auth_token(?, ?, ?)&#x27;, [$userId, $tokenHash, 8]);
+        $profileRows = call_sp($pdo, &#x27;CALL sp_get_user_profile(?)&#x27;, [$userId]);
+
+        json_response([
+            &#x27;token&#x27; =&gt; $token,
+            &#x27;expires_at&#x27; =&gt; (string) $expRows[0][&#x27;expires_at&#x27;],
+            &#x27;user&#x27; =&gt; format_user_row($profileRows[0]),
+        ], 200);
+    }
+
+    if ($method === &#x27;POST&#x27; &amp;&amp; $path === &#x27;/api/auth/logout&#x27;) {
+        $token = get_bearer_token();
+        if ($token !== null) {
+            call_sp($pdo, &#x27;CALL sp_revoke_auth_token(?)&#x27;, [hash(&#x27;sha256&#x27;, $token)]);
+        }
+        json_response([&#x27;ok&#x27; =&gt; true], 200);
+    }
+
+    if ($method === &#x27;GET&#x27; &amp;&amp; $path === &#x27;/api/auth/me&#x27;) {
+        $user = require_authenticated_user($pdo);
+        json_response($user, 200);
+    }
+
+    // =========================================================================
+    // Me（個人資料與修改密碼）
+    // =========================================================================
+    if ($method === &#x27;PATCH&#x27; &amp;&amp; $path === &#x27;/api/me&#x27;) {
+        $user = require_authenticated_user($pdo);</code></pre>
+      <h3>設計重點</h3>
+      <p>密碼雜湊與驗證（<code>password_hash</code> / <code>password_verify</code>）及隨機 Token 產生（<code>random_bytes(32)</code>）皆在 PHP 層完成，資料庫僅接觸雜湊值。</p>
+    </section>
+
+    <nav class="prev-next" aria-label="頁面導覽">  <a class="prev" href="./htaccess_rewrite.html"><span class="dir">← 上一篇</span><span class="title">.htaccess 重寫與 Docker 部署設定</span></a>  <a class="next" href="./router_equipment_maint.html"><span class="dir">下一篇 →</span><span class="title">路由群組：設備管理與維修紀錄</span></a></nav>
+  </div>
+</body>
+</html>

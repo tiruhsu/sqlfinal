@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>sp_admin_update_user - SQL 單元文件</title>
+  <link rel="stylesheet" href="../../assets/doc.css">
+</head>
+<body>
+  <div class="container">
+    <nav class="breadcrumbs">
+      <a href="../../index.html">系統總覽</a> /
+      <a href="../../modules/user_subsystem.html">使用者與單位管理子系統（User &amp; Unit Subsystem）</a> /
+      <span>sp_admin_update_user</span>
+    </nav>
+
+    <header class="header">
+      <h1>sp_admin_update_user</h1>
+      <p><strong>類型：</strong>Stored Procedure ｜ <strong>來源檔案：</strong><code>user_subsystem.sql</code></p>
+      <p>管理員以 JSON Patch 局部更新使用者資料、啟用狀態與角色指派；停用時自動清除 AUTH_TOKEN，且禁止停用或降權自己，亦禁止移除仍保管設備者之保管人角色。</p>
+    </header>
+
+    <section class="section">
+      <h2>呼叫鏈（Call Chain）</h2>
+      <p>由 PHP 管理員路由（<code>PATCH /api/admin/users/{id}</code>）呼叫。</p>
+    </section>
+
+    <section class="section">
+      <h2>執行流程</h2>
+      <div class="flow-strip"><div class="flow-step">CALL sp_require_manager</div><div class="flow-step">以 JSON_TABLE 檢查欄位白名單</div><div class="flow-step">START TRANSACTION + FOR UPDATE 鎖定目標帳號</div><div class="flow-step">逐欄套用修改並處理停用清除 Token</div><div class="flow-step">同步 CUSTODIAN / EQUIPMENT_MANAGER / SCRAP_HANDLER</div><div class="flow-step">COMMIT 並回傳 v_user_roles</div></div>
+    </section>
+
+    <section class="section">
+      <h2>輸入規格（Input）</h2>
+      <table><thead><tr><th>參數 / 來源</th><th>型別</th><th>說明</th></tr></thead><tbody><tr><td><code>p_actor_id</code> (IN)</td><td>INT</td><td>預存程序輸入參數</td></tr><tr><td><code>p_user_id</code> (IN)</td><td>INT</td><td>預存程序輸入參數</td></tr><tr><td><code>p_patch_json</code> (IN)</td><td>JSON</td><td>預存程序輸入參數</td></tr></tbody></table>
+    </section>
+
+    <section class="section">
+      <h2>輸出與副作用（Output）</h2>
+      <table><thead><tr><th>輸出項目 / 欄位</th><th>型別 / 結構</th><th>說明</th></tr></thead><tbody><tr><td>更新後使用者資料</td><td>1 筆 (v_user_roles)</td><td>更新完成後的使用者完整資料</td></tr></tbody></table>
+    </section>
+
+    <section class="section">
+      <h2>錯誤與例外處理（Errors）</h2>
+      <table><thead><tr><th>狀態碼 / 錯誤類型</th><th>觸發條件與訊息</th></tr></thead><tbody><tr><td>HTTP 422 / SQLSTATE 45000</td><td>修改資料必須為 JSON 物件</td></tr><tr><td>HTTP 422 / SQLSTATE 45000</td><td>包含不允許的修改欄位</td></tr><tr><td>HTTP 404 / SQLSTATE 45000</td><td>查無此使用者</td></tr><tr><td>HTTP 422 / SQLSTATE 45000</td><td>姓名不可為空白</td></tr><tr><td>HTTP 422 / SQLSTATE 45000</td><td>所屬單位不存在</td></tr><tr><td>HTTP 422 / SQLSTATE 45000</td><td>不可停用自己或移除自己的管理員角色</td></tr><tr><td>HTTP 422 / SQLSTATE 45000</td><td>角色設定必須為 JSON 物件</td></tr><tr><td>HTTP 422 / SQLSTATE 45000</td><td>每位使用者至少須指派一種角色</td></tr><tr><td>HTTP 422 / SQLSTATE 45000</td><td>不可停用自己或移除自己的管理員角色</td></tr><tr><td>HTTP 422 / SQLSTATE 45000</td><td>財產保管人的人員類別須為「教師」或「職員」</td></tr><tr><td>HTTP 409 / SQLSTATE 45000</td><td>此人員仍為設備保管人或報廢申請人，無法移除保管人角色</td></tr><tr><td>HTTP 422 / SQLSTATE 45000</td><td>設備管理人員須填寫辦公室分機</td></tr><tr><td>HTTP 422 / SQLSTATE 45000</td><td>報廢處理人員須填寫辦公室分機</td></tr></tbody></table>
+    </section>
+
+    
+
+    <section class="section">
+      <h2>相關技術標籤</h2>
+      <div class="pills"><a class="pill" href="../../tech.html#sql-transaction">SQL Transaction 交易</a><a class="pill" href="../../tech.html#for-update">SELECT ... FOR UPDATE</a><a class="pill" href="../../tech.html#signal-45000">SIGNAL SQLSTATE &#x27;45000&#x27;</a><a class="pill" href="../../tech.html#json-table">JSON_TABLE / JSON 函式</a><a class="pill" href="../../tech.html#sha256-token">SHA-256 Token 雜湊</a></div>
+    </section>
+
+    <section class="section">
+      <h2>實際 SQL 原始碼</h2>
+      <pre class="code"><code>CREATE PROCEDURE `sp_admin_update_user`(
+    IN p_actor_id INT,
+    IN p_user_id INT,
+    IN p_patch_json JSON
+)
+BEGIN
+    DECLARE v_invalid INT DEFAULT 0;
+    DECLARE v_name VARCHAR(30);
+    DECLARE v_job VARCHAR(30);
+    DECLARE v_phone VARCHAR(20);
+    DECLARE v_email VARCHAR(100);
+    DECLARE v_unit INT;
+    DECLARE v_active TINYINT(1);
+    DECLARE v_roles JSON;
+    DECLARE v_has_c BOOLEAN DEFAULT FALSE;
+    DECLARE v_has_m BOOLEAN DEFAULT FALSE;
+    DECLARE v_has_h BOOLEAN DEFAULT FALSE;
+    DECLARE v_ptype VARCHAR(10);
+    DECLARE v_mext VARCHAR(20);
+    DECLARE v_hext VARCHAR(20);
+    DECLARE EXIT HANDLER FOR SQLEXCEPTION, SQLSTATE &#x27;01000&#x27; BEGIN ROLLBACK; RESIGNAL; END;
+
+    CALL `sp_require_manager`(p_actor_id);
+
+    IF p_patch_json IS NULL OR JSON_TYPE(p_patch_json) &lt;&gt; &#x27;OBJECT&#x27; THEN
+        SIGNAL SQLSTATE &#x27;45000&#x27; SET MESSAGE_TEXT = &#x27;[422] 修改資料必須為 JSON 物件&#x27;;
+    END IF;
+
+    SELECT COUNT(*) INTO v_invalid
+      FROM JSON_TABLE(JSON_KEYS(p_patch_json), &#x27;$[*]&#x27; COLUMNS (`k` VARCHAR(64) PATH &#x27;$&#x27;)) AS jt
+     WHERE jt.`k` NOT IN (&#x27;name&#x27;, &#x27;job_title&#x27;, &#x27;phone&#x27;, &#x27;email&#x27;, &#x27;unit_id&#x27;, &#x27;is_active&#x27;, &#x27;roles&#x27;);
+    IF v_invalid &gt; 0 THEN
+        SIGNAL SQLSTATE &#x27;45000&#x27; SET MESSAGE_TEXT = &#x27;[422] 包含不允許的修改欄位&#x27;;
+    END IF;
+
+    START TRANSACTION;
+    SELECT `name`, `job_title`, `phone`, `email`, `unit_id`, `is_active`
+      INTO v_name, v_job, v_phone, v_email, v_unit, v_active
+      FROM `USER_ACCOUNT` WHERE `user_id` = p_user_id FOR UPDATE;
+    IF v_name IS NULL THEN
+        SIGNAL SQLSTATE &#x27;45000&#x27; SET MESSAGE_TEXT = &#x27;[404] 查無此使用者&#x27;;
+    END IF;
+
+    IF JSON_CONTAINS_PATH(p_patch_json, &#x27;one&#x27;, &#x27;$.name&#x27;) THEN
+        SET v_name = TRIM(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(p_patch_json, &#x27;$.name&#x27;)), &#x27;&#x27;));
+        IF v_name = &#x27;&#x27; THEN
+            SIGNAL SQLSTATE &#x27;45000&#x27; SET MESSAGE_TEXT = &#x27;[422] 姓名不可為空白&#x27;;
+        END IF;
+    END IF;
+    IF JSON_CONTAINS_PATH(p_patch_json, &#x27;one&#x27;, &#x27;$.job_title&#x27;) THEN
+        SET v_job = IF(JSON_TYPE(JSON_EXTRACT(p_patch_json, &#x27;$.job_title&#x27;)) = &#x27;NULL&#x27;, NULL,
+                       NULLIF(TRIM(JSON_UNQUOTE(JSON_EXTRACT(p_patch_json, &#x27;$.job_title&#x27;))), &#x27;&#x27;));
+    END IF;
+    IF JSON_CONTAINS_PATH(p_patch_json, &#x27;one&#x27;, &#x27;$.phone&#x27;) THEN
+        SET v_phone = IF(JSON_TYPE(JSON_EXTRACT(p_patch_json, &#x27;$.phone&#x27;)) = &#x27;NULL&#x27;, NULL,
+                         NULLIF(TRIM(JSON_UNQUOTE(JSON_EXTRACT(p_patch_json, &#x27;$.phone&#x27;))), &#x27;&#x27;));
+    END IF;
+    IF JSON_CONTAINS_PATH(p_patch_json, &#x27;one&#x27;, &#x27;$.email&#x27;) THEN
+        SET v_email = IF(JSON_TYPE(JSON_EXTRACT(p_patch_json, &#x27;$.email&#x27;)) = &#x27;NULL&#x27;, NULL,
+                         NULLIF(TRIM(JSON_UNQUOTE(JSON_EXTRACT(p_patch_json, &#x27;$.email&#x27;))), &#x27;&#x27;));
+    END IF;
+    IF JSON_CONTAINS_PATH(p_patch_json, &#x27;one&#x27;, &#x27;$.unit_id&#x27;) THEN
+        SET v_unit = CAST(JSON_UNQUOTE(JSON_EXTRACT(p_patch_json, &#x27;$.unit_id&#x27;)) AS SIGNED);
+        IF NOT EXISTS (SELECT 1 FROM `UNIT` WHERE `unit_id` = v_unit) THEN
+            SIGNAL SQLSTATE &#x27;45000&#x27; SET MESSAGE_TEXT = &#x27;[422] 所屬單位不存在&#x27;;
+        END IF;
+    END IF;
+    IF JSON_CONTAINS_PATH(p_patch_json, &#x27;one&#x27;, &#x27;$.is_active&#x27;) THEN
+        SET v_active = IF(JSON_EXTRACT(p_patch_json, &#x27;$.is_active&#x27;) IN (CAST(&#x27;true&#x27; AS JSON), CAST(&#x27;1&#x27; AS JSON)), 1, 0);
+        IF p_user_id = p_actor_id AND v_active = 0 THEN
+            SIGNAL SQLSTATE &#x27;45000&#x27; SET MESSAGE_TEXT = &#x27;[422] 不可停用自己或移除自己的管理員角色&#x27;;
+        END IF;
+    END IF;
+
+    UPDATE `USER_ACCOUNT`
+       SET `name` = v_name, `job_title` = v_job, `phone` = v_phone,
+           `email` = v_email, `unit_id` = v_unit, `is_active` = v_active
+     WHERE `user_id` = p_user_id;
+
+    IF v_active = 0 THEN
+        DELETE FROM `AUTH_TOKEN` WHERE `user_id` = p_user_id;
+    END IF;
+
+    IF JSON_CONTAINS_PATH(p_patch_json, &#x27;one&#x27;, &#x27;$.roles&#x27;) THEN
+        SET v_roles = JSON_EXTRACT(p_patch_json, &#x27;$.roles&#x27;);
+        IF JSON_TYPE(v_roles) &lt;&gt; &#x27;OBJECT&#x27; THEN
+            SIGNAL SQLSTATE &#x27;45000&#x27; SET MESSAGE_TEXT = &#x27;[422] 角色設定必須為 JSON 物件&#x27;;
+        END IF;
+        SET v_has_c = JSON_CONTAINS_PATH(v_roles, &#x27;one&#x27;, &#x27;$.custodian&#x27;)
+                      AND JSON_TYPE(JSON_EXTRACT(v_roles, &#x27;$.custodian&#x27;)) = &#x27;OBJECT&#x27;;
+        SET v_has_m = JSON_CONTAINS_PATH(v_roles, &#x27;one&#x27;, &#x27;$.manager&#x27;)
+                      AND JSON_TYPE(JSON_EXTRACT(v_roles, &#x27;$.manager&#x27;)) = &#x27;OBJECT&#x27;;
+        SET v_has_h = JSON_CONTAINS_PATH(v_roles, &#x27;one&#x27;, &#x27;$.handler&#x27;)
+                      AND JSON_TYPE(JSON_EXTRACT(v_roles, &#x27;$.handler&#x27;)) = &#x27;OBJECT&#x27;;
+
+        IF NOT (v_has_c OR v_has_m OR v_has_h) THEN
+            SIGNAL SQLSTATE &#x27;45000&#x27; SET MESSAGE_TEXT = &#x27;[422] 每位使用者至少須指派一種角色&#x27;;
+        END IF;
+        IF p_user_id = p_actor_id AND NOT v_has_m THEN
+            SIGNAL SQLSTATE &#x27;45000&#x27; SET MESSAGE_TEXT = &#x27;[422] 不可停用自己或移除自己的管理員角色&#x27;;
+        END IF;
+
+        IF v_has_c THEN
+            SET v_ptype = TRIM(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(v_roles, &#x27;$.custodian.person_type&#x27;)), &#x27;&#x27;));
+            IF v_ptype NOT IN (&#x27;教師&#x27;, &#x27;職員&#x27;) THEN
+                SIGNAL SQLSTATE &#x27;45000&#x27; SET MESSAGE_TEXT = &#x27;[422] 財產保管人的人員類別須為「教師」或「職員」&#x27;;
+            END IF;
+            INSERT INTO `CUSTODIAN` (`user_id`, `person_type`) VALUES (p_user_id, v_ptype)
+            ON DUPLICATE KEY UPDATE `person_type` = v_ptype;
+        ELSE
+            IF EXISTS (SELECT 1 FROM `EQUIPMENT` WHERE `custodian_id` = p_user_id)
+               OR EXISTS (SELECT 1 FROM `SCRAP_APPLICATION` WHERE `applicant_id` = p_user_id) THEN
+                SIGNAL SQLSTATE &#x27;45000&#x27; SET MESSAGE_TEXT = &#x27;[409] 此人員仍為設備保管人或報廢申請人，無法移除保管人角色&#x27;;
+            END IF;
+            DELETE FROM `CUSTODIAN` WHERE `user_id` = p_user_id;
+        END IF;
+
+        IF v_has_m THEN
+            SET v_mext = TRIM(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(v_roles, &#x27;$.manager.office_ext&#x27;)), &#x27;&#x27;));
+            IF v_mext = &#x27;&#x27; THEN
+                SIGNAL SQLSTATE &#x27;45000&#x27; SET MESSAGE_TEXT = &#x27;[422] 設備管理人員須填寫辦公室分機&#x27;;
+            END IF;
+            INSERT INTO `EQUIPMENT_MANAGER` (`user_id`, `office_ext`, `permission`) VALUES (p_user_id, v_mext, &#x27;設備抽查&#x27;)
+            ON DUPLICATE KEY UPDATE `office_ext` = v_mext;
+        ELSE
+            DELETE FROM `EQUIPMENT_MANAGER` WHERE `user_id` = p_user_id;
+        END IF;
+
+        IF v_has_h THEN
+            SET v_hext = TRIM(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(v_roles, &#x27;$.handler.office_ext&#x27;)), &#x27;&#x27;));
+            IF v_hext = &#x27;&#x27; THEN
+                SIGNAL SQLSTATE &#x27;45000&#x27; SET MESSAGE_TEXT = &#x27;[422] 報廢處理人員須填寫辦公室分機&#x27;;
+            END IF;
+            INSERT INTO `SCRAP_HANDLER` (`user_id`, `office_ext`, `permission`) VALUES (p_user_id, v_hext, &#x27;設備報廢&#x27;)
+            ON DUPLICATE KEY UPDATE `office_ext` = v_hext;
+        ELSE
+            DELETE FROM `SCRAP_HANDLER` WHERE `user_id` = p_user_id;
+        END IF;
+    END IF;
+
+    COMMIT;
+    SELECT * FROM `v_user_roles` WHERE `user_id` = p_user_id;
+END</code></pre>
+    </section>
+
+    <nav class="prev-next">
+      <a href="sp_admin_create_user.html">&larr; sp_admin_create_user</a>
+      <a href="sp_admin_reset_password.html">sp_admin_reset_password &rarr;</a>
+    </nav>
+  </div>
+</body>
+</html>

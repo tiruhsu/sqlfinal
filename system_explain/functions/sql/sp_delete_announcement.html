@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>sp_delete_announcement - 公告與儀表板子系統 (announcement_dashboard) | sqlfinal</title>
+    <link rel="stylesheet" href="../../assets/doc.css">
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>sp_delete_announcement</h1>
+            <p>Stored Procedure · 來源：<code>announcement_subsystem.sql</code></p>
+        </div>
+        <div class="breadcrumbs">
+            <a href="../../index.html">首頁</a> / <a href="../../modules/announcement_dashboard.html">公告與儀表板子系統 (announcement_dashboard)</a> / sp_delete_announcement
+        </div>
+
+        <div class="section">
+            <h2>功能摘要</h2>
+            <p>由原發布人員刪除指定公告，非原發布者或查無公告時拋出 403 / 404 錯誤。</p>
+        </div>
+
+        <div class="section">
+            <h2>執行流程</h2>
+            <div class="flow-strip"><div class="flow-step">呼叫 sp_require_active_user</div><div class="flow-step">查詢原 publisher_id 驗證存在與權限</div><div class="flow-step">DELETE FROM ANNOUNCEMENT</div></div>
+        </div>
+
+        <div class="section">
+            <h2>呼叫鏈與關聯</h2>
+            <ul><li><strong>呼叫的預存程序：</strong><a href="sp_require_active_user.html"><code>sp_require_active_user</code></a></li><li><strong>所屬來源檔案：</strong><code>announcement_subsystem.sql</code></li><li><strong>所屬模組頁面：</strong><a href="../../modules/announcement_dashboard.html">公告與儀表板子系統 (announcement_dashboard)</a></li></ul>
+        </div>
+
+        <div class="section">
+            <h2>輸入參數 / 觸發條件</h2>
+            <table class="table">
+                <thead><tr><th>參數名稱</th><th>方向</th><th>資料型別</th></tr></thead>
+                <tbody><tr><td><code>p_actor_id</code></td><td>IN</td><td><code>INT</code></td></tr><tr><td><code>p_id</code></td><td>IN</td><td><code>INT</code></td></tr></tbody>
+            </table>
+        </div>
+
+        <div class="section">
+            <h2>輸出與副作用</h2>
+            <table class="table">
+        <thead><tr><th>物件類型</th><th>輸出與資料庫副作用</th></tr></thead>
+        <tbody><tr><td>Stored Procedure</td><td>刪除指定公告紀錄（無回傳結果集）。</td></tr></tbody>
+    </table>
+        </div>
+
+        <div class="section">
+            <h2>錯誤條件（SQLSTATE 45000）</h2>
+            <table class="table">
+            <thead><tr><th>SQLSTATE</th><th>錯誤訊息（MESSAGE_TEXT）</th></tr></thead>
+            <tbody><tr><td><code>45000</code></td><td>[404] 查無此公告</td></tr><tr><td><code>45000</code></td><td>[403] 僅原發布人員可刪除此公告</td></tr></tbody>
+        </table>
+        </div>
+
+        <div class="section">
+            <h2>原始 SQL 程式碼</h2>
+            <pre class="code">CREATE PROCEDURE `sp_delete_announcement`(
+    IN p_actor_id INT,
+    IN p_id INT
+)
+BEGIN
+    DECLARE v_pub INT;
+    CALL `sp_require_active_user`(p_actor_id);
+    SELECT `publisher_id` INTO v_pub FROM `ANNOUNCEMENT` WHERE `announcement_id` = p_id;
+    IF v_pub IS NULL THEN
+        SIGNAL SQLSTATE &#x27;45000&#x27; SET MESSAGE_TEXT = &#x27;[404] 查無此公告&#x27;;
+    END IF;
+    IF v_pub &lt;&gt; p_actor_id THEN
+        SIGNAL SQLSTATE &#x27;45000&#x27; SET MESSAGE_TEXT = &#x27;[403] 僅原發布人員可刪除此公告&#x27;;
+    END IF;
+    DELETE FROM `ANNOUNCEMENT` WHERE `announcement_id` = p_id;
+END</pre>
+        </div>
+
+        <div class="section">
+            <h2>相關技術標籤</h2>
+            <div class="pills"><a class="pill" href="../../tech.html#signal-45000">SIGNAL SQLSTATE 45000</a></div>
+        </div>
+
+        <div class="prev-next">
+            <a href="sp_update_announcement.html">&larr; sp_update_announcement</a>
+            <a href="../../modules/announcement_dashboard.html">模組總覽</a>
+            <a href="sp_get_dashboard.html">sp_get_dashboard &rarr;</a>
+        </div>
+    </div>
+</body>
+</html>

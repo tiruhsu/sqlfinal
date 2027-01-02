@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>使用者與單位管理子系統（User &amp; Unit Subsystem） - 模組文件</title>
+  <link rel="stylesheet" href="../assets/doc.css">
+</head>
+<body>
+  <div class="container">
+    <nav class="breadcrumbs">
+      <a href="../index.html">系統總覽</a> /
+      <span>使用者與單位管理子系統（User &amp; Unit Subsystem）</span>
+    </nav>
+
+    <header class="header">
+      <h1>使用者與單位管理子系統（User &amp; Unit Subsystem）</h1>
+      <p><strong>對應檔案：</strong><code>user_subsystem.sql</code> ｜ <strong>單元總數：</strong>17 項</p>
+      <p>負責帳號登入憑證（SHA-256 Token）、多角色權限檢視表（v_user_roles）、管理員人員與單位 CRUD、密碼重設與個人資料維護。</p>
+    </header>
+
+    <section class="section">
+      <h2>模組運作流程</h2>
+      <div class="flow-strip"><div class="flow-step">登入驗證與 SHA-256 Token 簽發</div><div class="flow-step">Token 解析與角色檢視表查詢</div><div class="flow-step">管理員人員／角色 JSON 交易更新</div><div class="flow-step">單位管理與密碼變更強制登出</div></div>
+    </section>
+
+    <section class="section">
+      <h2>包含單元清單</h2>
+      <table><thead><tr><th>單元名稱</th><th>類型</th><th>功能摘要</th></tr></thead><tbody><tr><td><a href="../functions/sql/v_user_roles.html"><code>v_user_roles</code></a></td><td>View</td><td>彙整使用者基本資料、所屬單位名稱與三種角色（財產保管人、設備管理人員、報廢處理人員）的布林旗標與角色專屬欄位。</td></tr><tr><td><a href="../functions/sql/sp_require_active_user.html"><code>sp_require_active_user</code></a></td><td>Stored Procedure</td><td>共用前置檢查：驗證指定 user_id 存在且 is_active = 1，否則拋出 [401] 錯誤。</td></tr><tr><td><a href="../functions/sql/sp_require_manager.html"><code>sp_require_manager</code></a></td><td>Stored Procedure</td><td>共用權限檢查：先確認帳號啟用，再確認使用者具備 EQUIPMENT_MANAGER（設備管理人員）角色。</td></tr><tr><td><a href="../functions/sql/sp_get_login_user.html"><code>sp_get_login_user</code></a></td><td>Stored Procedure</td><td>依登入帳號查詢 user_id、password_hash 與 is_active，供 PHP 層進行 Bcrypt 密碼比對。</td></tr><tr><td><a href="../functions/sql/sp_create_auth_token.html"><code>sp_create_auth_token</code></a></td><td>Stored Procedure</td><td>清除過期憑證並寫入新的 SHA-256 Token 雜湊與到期時間（預設 8 小時）。</td></tr><tr><td><a href="../functions/sql/sp_resolve_auth_token.html"><code>sp_resolve_auth_token</code></a></td><td>Stored Procedure</td><td>依 SHA-256 Token 雜湊驗證憑證未過期且帳號啟用中，並回傳使用者完整角色資訊。</td></tr><tr><td><a href="../functions/sql/sp_revoke_auth_token.html"><code>sp_revoke_auth_token</code></a></td><td>Stored Procedure</td><td>登出時刪除指定 SHA-256 Token 雜湊，使該憑證立即失效。</td></tr><tr><td><a href="../functions/sql/sp_get_user_profile.html"><code>sp_get_user_profile</code></a></td><td>Stored Procedure</td><td>取得目前啟用中使用者的個人資料與角色資訊。</td></tr><tr><td><a href="../functions/sql/sp_admin_list_users.html"><code>sp_admin_list_users</code></a></td><td>Stored Procedure</td><td>管理員查詢全系統所有使用者與其角色清單（依 user_id 升冪排序）。</td></tr><tr><td><a href="../functions/sql/sp_admin_create_user.html"><code>sp_admin_create_user</code></a></td><td>Stored Procedure</td><td>管理員於單一交易內建立新使用者帳號，並依 JSON 角色設定寫入至少一種角色子類別（保管人／管理人員／報廢處理人員）。</td></tr><tr><td><a href="../functions/sql/sp_admin_update_user.html"><code>sp_admin_update_user</code></a></td><td>Stored Procedure</td><td>管理員以 JSON Patch 局部更新使用者資料、啟用狀態與角色指派；停用時自動清除 AUTH_TOKEN，且禁止停用或降權自己，亦禁止移除仍保管設備者之保管人角色。</td></tr><tr><td><a href="../functions/sql/sp_admin_reset_password.html"><code>sp_admin_reset_password</code></a></td><td>Stored Procedure</td><td>管理員重設指定使用者的密碼雜湊，並於同一交易內強制登出（刪除該使用者所有 AUTH_TOKEN）。</td></tr><tr><td><a href="../functions/sql/sp_update_my_profile.html"><code>sp_update_my_profile</code></a></td><td>Stored Procedure</td><td>使用者更新自己的聯絡電話與電子郵件，並回傳最新個人資料。</td></tr><tr><td><a href="../functions/sql/sp_get_password_hash.html"><code>sp_get_password_hash</code></a></td><td>Stored Procedure</td><td>取得目前啟用中使用者的 password_hash，供 PHP 層在修改密碼前驗證舊密碼。</td></tr><tr><td><a href="../functions/sql/sp_change_my_password.html"><code>sp_change_my_password</code></a></td><td>Stored Procedure</td><td>使用者變更自己的密碼雜湊，並於同一交易內清除所有 AUTH_TOKEN 強制重新登入。</td></tr><tr><td><a href="../functions/sql/sp_admin_create_unit.html"><code>sp_admin_create_unit</code></a></td><td>Stored Procedure</td><td>管理員新增單位（行政單位、教學單位或研究單位）並回傳新建紀錄。</td></tr><tr><td><a href="../functions/sql/sp_admin_update_unit.html"><code>sp_admin_update_unit</code></a></td><td>Stored Procedure</td><td>管理員修改既有單位的名稱與類別。</td></tr></tbody></table>
+    </section>
+
+    <section class="section">
+      <h2>使用到的核心技術</h2>
+      <div class="pills"><a class="pill" href="../tech.html#views">MySQL Views 檢視表</a><a class="pill" href="../tech.html#sha256-token">SHA-256 Token 雜湊</a><a class="pill" href="../tech.html#bcrypt">Bcrypt 密碼雜湊</a><a class="pill" href="../tech.html#sql-transaction">SQL Transaction 交易</a><a class="pill" href="../tech.html#for-update">SELECT ... FOR UPDATE</a><a class="pill" href="../tech.html#json-table">JSON_TABLE / JSON 函式</a><a class="pill" href="../tech.html#signal-45000">SIGNAL SQLSTATE &#x27;45000&#x27;</a></div>
+      <p style="margin-top: 0.75rem;"><a href="../tech.html">查看完整技術參考手冊 &rarr;</a></p>
+    </section>
+
+    <nav class="prev-next">
+      <a href="schema_init.html">&larr; 資料庫綱要初始化模組</a>
+      <a href="equipment_subsystem.html">設備管理與維修子系統 &rarr;</a>
+    </nav>
+  </div>
+</body>
+</html>

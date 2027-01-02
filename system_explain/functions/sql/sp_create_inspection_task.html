@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>sp_create_inspection_task - 設備抽查子系統 (inspection_subsystem) | sqlfinal</title>
+    <link rel="stylesheet" href="../../assets/doc.css">
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>sp_create_inspection_task</h1>
+            <p>Stored Procedure · 來源：<code>inspection_subsystem.sql</code></p>
+        </div>
+        <div class="breadcrumbs">
+            <a href="../../index.html">首頁</a> / <a href="../../modules/inspection_subsystem.html">設備抽查子系統 (inspection_subsystem)</a> / sp_create_inspection_task
+        </div>
+
+        <div class="section">
+            <h2>功能摘要</h2>
+            <p>由設備管理人員建立新的抽查作業，並透過 OUT 參數回傳新建的 task_id。</p>
+        </div>
+
+        <div class="section">
+            <h2>執行流程</h2>
+            <div class="flow-strip"><div class="flow-step">驗證設備管理人員角色</div><div class="flow-step">INSERT INTO INSPECTION_TASK</div><div class="flow-step">回傳 OUT p_task_id</div></div>
+        </div>
+
+        <div class="section">
+            <h2>呼叫鏈與關聯</h2>
+            <ul><li><strong>呼叫的預存程序：</strong><a href="sp_require_role.html"><code>sp_require_role</code></a></li><li><strong>所屬來源檔案：</strong><code>inspection_subsystem.sql</code></li><li><strong>所屬模組頁面：</strong><a href="../../modules/inspection_subsystem.html">設備抽查子系統 (inspection_subsystem)</a></li></ul>
+        </div>
+
+        <div class="section">
+            <h2>輸入參數 / 觸發條件</h2>
+            <table class="table">
+                <thead><tr><th>參數名稱</th><th>方向</th><th>資料型別</th></tr></thead>
+                <tbody><tr><td><code>p_actor_id</code></td><td>IN</td><td><code>INT</code></td></tr><tr><td><code>p_academic_year</code></td><td>IN</td><td><code>VARCHAR(10)</code></td></tr><tr><td><code>p_description</code></td><td>IN</td><td><code>TEXT</code></td></tr><tr><td><code>p_start</code></td><td>IN</td><td><code>DATE</code></td></tr><tr><td><code>p_end</code></td><td>IN</td><td><code>DATE</code></td></tr><tr><td><code>p_task_id</code></td><td>OUT</td><td><code>INT</code></td></tr></tbody>
+            </table>
+        </div>
+
+        <div class="section">
+            <h2>輸出與副作用</h2>
+            <table class="table">
+        <thead><tr><th>物件類型</th><th>輸出與資料庫副作用</th></tr></thead>
+        <tbody><tr><td>Stored Procedure</td><td>透過 OUT 參數 p_task_id 回傳新建立的抽查作業編號。</td></tr></tbody>
+    </table>
+        </div>
+
+        <div class="section">
+            <h2>錯誤條件（SQLSTATE 45000）</h2>
+            <p>本物件未直接拋出 <code>SIGNAL SQLSTATE '45000'</code>，錯誤由呼叫的子程序或底層約束處理。</p>
+        </div>
+
+        <div class="section">
+            <h2>原始 SQL 程式碼</h2>
+            <pre class="code">CREATE PROCEDURE `sp_create_inspection_task`(IN p_actor_id INT, IN p_academic_year VARCHAR(10),
+    IN p_description TEXT, IN p_start DATE, IN p_end DATE, OUT p_task_id INT)
+BEGIN
+    CALL `sp_require_role`(p_actor_id, &#x27;設備管理人員&#x27;);
+    INSERT INTO `INSPECTION_TASK` (`academic_year`, `description`, `start_date`, `end_date`)
+    VALUES (p_academic_year, p_description, p_start, p_end);
+    SET p_task_id = LAST_INSERT_ID();
+END</pre>
+        </div>
+
+        <div class="section">
+            <h2>相關技術標籤</h2>
+            <div class="pills"><a class="pill" href="../../tech.html#out-params">OUT 輸出參數</a><a class="pill" href="../../tech.html#signal-45000">SIGNAL SQLSTATE 45000</a></div>
+        </div>
+
+        <div class="prev-next">
+            <a href="trg_defect_bd.html">&larr; trg_defect_bd</a>
+            <a href="../../modules/inspection_subsystem.html">模組總覽</a>
+            <a href="sp_add_audit_targets.html">sp_add_audit_targets &rarr;</a>
+        </div>
+    </div>
+</body>
+</html>

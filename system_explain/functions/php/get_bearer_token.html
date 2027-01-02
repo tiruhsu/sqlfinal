@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>get_bearer_token() - 系統技術說明書</title>
+  <link rel="stylesheet" href="../../assets/doc.css">
+</head>
+<body>
+  <div class="container">
+    <nav class="breadcrumbs" aria-label="麵包屑導覽">
+      <a href="../../index.html">首頁</a><span class="sep">/</span><a href="../../modules/common_php.html">PHP 共用函式庫</a><span class="sep">/</span><span>get_bearer_token()</span>
+    </nav>
+
+    <header class="header">
+      <h1>get_bearer_token()</h1>
+      <p>從多種 Apache / PHP 標頭來源擷取 Authorization Bearer Token。</p>
+      <div class="header-meta"><span><strong>所屬模組：</strong>PHP 共用函式庫</span><span><strong>來源檔案：</strong>src/auth.php (L7-L33)</span><span><strong>層級：</strong>PHP 後端層</span></div>
+    </header>
+
+    <section class="section">
+      <h2>呼叫鏈與技術標籤</h2>
+      <div class="call-chain"><span>require_authenticated_user() / POST /api/auth/logout</span> <span class="arrow">→</span> <span>get_bearer_token()</span> <span class="arrow">→</span> <span>$_SERVER / getallheaders()</span> <span class="arrow">→</span> <span>preg_match Bearer</span></div>
+      <h3>相關關鍵技術</h3>
+      <div class="pills">
+  <a class="pill" href="../../tech.html#apache-htaccess">Apache .htaccess 重寫</a>
+  <a class="pill" href="../../tech.html#sha256-token">SHA-256 Token 雜湊</a>
+</div>
+    </section>
+
+    <section class="section">
+      <h2>執行流程</h2>
+      <div class="flow-strip">
+  <div class="flow-step"><span class="step-num">Step 1</span><span class="step-title">讀取 $_SERVER 標頭</span><span class="step-desc">優先讀取 HTTP_AUTHORIZATION 與 REDIRECT_HTTP_AUTHORIZATION。</span></div>
+  <div class="flow-step"><span class="step-num">Step 2</span><span class="step-title">降級使用 getallheaders()</span><span class="step-desc">若 $_SERVER 皆為空，則遍歷 getallheaders() 並以不分大小寫比對 authorization。</span></div>
+  <div class="flow-step"><span class="step-num">Step 3</span><span class="step-title">正規表示式解析</span><span class="step-desc">以 /^\s*Bearer\s+(\S+)\s*$/i 擷取實際 Token 字串。</span></div>
+  <div class="flow-step"><span class="step-num">Step 4</span><span class="step-title">回傳結果</span><span class="step-desc">格式相符回傳純 Token 字串，否則回傳 null。</span></div>
+</div>
+    </section>
+
+    <section class="section">
+      <h2>輸入參數</h2>
+      <table>
+  <thead>
+    <tr>
+      <th>參數 / 來源</th>
+      <th>型別 / 格式</th>
+      <th>說明</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>HTTP Header</td>
+      <td><code>Authorization: Bearer &lt;token&gt;</code></td>
+      <td>由用戶端夾帶，並經由 <code>public/.htaccess</code> 轉發至 <code>HTTP_AUTHORIZATION</code>。</td>
+    </tr>
+  </tbody>
+</table>
+    </section>
+
+    <section class="section">
+      <h2>輸出結果</h2>
+      <table>
+  <thead>
+    <tr>
+      <th>輸出項目</th>
+      <th>型別 / 狀態碼</th>
+      <th>說明</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>回傳值</td>
+      <td><code>?string</code></td>
+      <td>64 字元十六進位明文 Token；若無標頭或格式錯誤則回傳 <code>null</code>。</td>
+    </tr>
+  </tbody>
+</table>
+    </section>
+
+    <section class="section">
+      <h2>錯誤處理與狀態碼</h2>
+      <table>
+  <thead>
+    <tr>
+      <th>錯誤 / 狀態碼</th>
+      <th>觸發條件</th>
+      <th>處理方式</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>無例外拋出</td>
+      <td>—</td>
+      <td>本函式僅負責擷取；缺少 Token 時回傳 <code>null</code>，交由呼叫端決定是否回傳 401。</td>
+    </tr>
+  </tbody>
+</table>
+    </section>
+
+    <section class="section">
+      <h2>實際程式碼片段</h2>
+      <p>擷取自 <code>src/auth.php (L7-L33)</code>：</p>
+      <pre class="code"><code>function get_bearer_token(): ?string
+{
+    $authHeader = $_SERVER[&#x27;HTTP_AUTHORIZATION&#x27;]
+        ?? $_SERVER[&#x27;REDIRECT_HTTP_AUTHORIZATION&#x27;]
+        ?? null;
+
+    if ($authHeader === null &amp;&amp; function_exists(&#x27;getallheaders&#x27;)) {
+        $headers = getallheaders();
+        if (is_array($headers)) {
+            foreach ($headers as $k =&gt; $v) {
+                if (strtolower((string) $k) === &#x27;authorization&#x27;) {
+                    $authHeader = (string) $v;
+                    break;
+                }
+            }
+        }
+    }
+
+    if ($authHeader === null) {
+        return null;
+    }
+    if (preg_match(&#x27;/^\s*Bearer\s+(\S+)\s*$/i&#x27;, (string) $authHeader, $m)) {
+        return $m[1];
+    }
+    return null;
+}
+</code></pre>
+      <h3>設計重點</h3>
+      <p>Apache 搭配 mod_rewrite 時常將 <code>Authorization</code> 標頭改寫或隱藏，因此需同時相容 <code>HTTP_AUTHORIZATION</code>、<code>REDIRECT_HTTP_AUTHORIZATION</code> 與 <code>getallheaders()</code>。</p>
+    </section>
+
+    <nav class="prev-next" aria-label="頁面導覽">  <a class="prev" href="./call_sp_out.html"><span class="dir">← 上一篇</span><span class="title">call_sp_out()</span></a>  <a class="next" href="./require_authenticated_user.html"><span class="dir">下一篇 →</span><span class="title">require_authenticated_user()</span></a></nav>
+  </div>
+</body>
+</html>

@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>sp_get_equipment_detail - SQL 單元文件</title>
+  <link rel="stylesheet" href="../../assets/doc.css">
+</head>
+<body>
+  <div class="container">
+    <nav class="breadcrumbs">
+      <a href="../../index.html">系統總覽</a> /
+      <a href="../../modules/equipment_subsystem.html">設備管理與維修子系統（Equipment &amp; Maintenance Subsystem）</a> /
+      <span>sp_get_equipment_detail</span>
+    </nav>
+
+    <header class="header">
+      <h1>sp_get_equipment_detail</h1>
+      <p><strong>類型：</strong>Stored Procedure ｜ <strong>來源檔案：</strong><code>equipment_subsystem.sql</code></p>
+      <p>查詢單一設備完整詳情，並強制驗證該設備存在且屬於目前保管人本人。</p>
+    </header>
+
+    <section class="section">
+      <h2>呼叫鏈（Call Chain）</h2>
+      <p>由 PHP 設備路由（<code>GET /api/equipment/{property_id}</code>）呼叫。</p>
+    </section>
+
+    <section class="section">
+      <h2>執行流程</h2>
+      <div class="flow-strip"><div class="flow-step">CALL sp_require_role(&#x27;財產保管人&#x27;)</div><div class="flow-step">確認設備存在（否則 [404]）且為本人保管（否則 [403]）</div><div class="flow-step">回傳 v_equipment_detail</div></div>
+    </section>
+
+    <section class="section">
+      <h2>輸入規格（Input）</h2>
+      <table><thead><tr><th>參數 / 來源</th><th>型別</th><th>說明</th></tr></thead><tbody><tr><td><code>p_actor_id</code> (IN)</td><td>INT</td><td>預存程序輸入參數</td></tr><tr><td><code>p_property_id</code> (IN)</td><td>VARCHAR(30)</td><td>預存程序輸入參數</td></tr></tbody></table>
+    </section>
+
+    <section class="section">
+      <h2>輸出與副作用（Output）</h2>
+      <table><thead><tr><th>輸出項目 / 欄位</th><th>型別 / 結構</th><th>說明</th></tr></thead><tbody><tr><td>單一設備詳情</td><td>1 筆 (v_equipment_detail)</td><td>設備完整欄位與屆齡資訊</td></tr></tbody></table>
+    </section>
+
+    <section class="section">
+      <h2>錯誤與例外處理（Errors）</h2>
+      <table><thead><tr><th>狀態碼 / 錯誤類型</th><th>觸發條件與訊息</th></tr></thead><tbody><tr><td>HTTP 404 / SQLSTATE 45000</td><td>查無此財產編號之設備</td></tr><tr><td>HTTP 403 / SQLSTATE 45000</td><td>您無權存取非本人保管之設備</td></tr></tbody></table>
+    </section>
+
+    
+
+    <section class="section">
+      <h2>相關技術標籤</h2>
+      <div class="pills"><a class="pill" href="../../tech.html#signal-45000">SIGNAL SQLSTATE &#x27;45000&#x27;</a></div>
+    </section>
+
+    <section class="section">
+      <h2>實際 SQL 原始碼</h2>
+      <pre class="code"><code>CREATE PROCEDURE `sp_get_equipment_detail`(
+    IN p_actor_id INT,
+    IN p_property_id VARCHAR(30)
+)
+BEGIN
+    DECLARE v_custodian INT;
+    CALL `sp_require_role`(p_actor_id, &#x27;財產保管人&#x27;);
+
+    SELECT `custodian_id` INTO v_custodian
+      FROM `EQUIPMENT` WHERE `property_id` = p_property_id;
+    IF v_custodian IS NULL THEN
+        SIGNAL SQLSTATE &#x27;45000&#x27; SET MESSAGE_TEXT = &#x27;[404] 查無此財產編號之設備&#x27;;
+    END IF;
+    IF v_custodian &lt;&gt; p_actor_id THEN
+        SIGNAL SQLSTATE &#x27;45000&#x27; SET MESSAGE_TEXT = &#x27;[403] 您無權存取非本人保管之設備&#x27;;
+    END IF;
+
+    SELECT * FROM `v_equipment_detail` WHERE `property_id` = p_property_id;
+END</code></pre>
+    </section>
+
+    <nav class="prev-next">
+      <a href="sp_get_equipment_list.html">&larr; sp_get_equipment_list</a>
+      <a href="sp_update_equipment.html">sp_update_equipment &rarr;</a>
+    </nav>
+  </div>
+</body>
+</html>
